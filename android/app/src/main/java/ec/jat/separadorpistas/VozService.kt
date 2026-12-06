@@ -91,8 +91,20 @@ class VozService : Service() {
         /** Archivo de voz (o de guitarra, si la clave empieza con g) ya separado de esa canción (o null). */
         fun buscar(ctx: Context, clave: String): Uri? {
             val g = esGuitarra(clave)
-            val carpeta = if (g) CARPETA_G else CARPETA
-            val patron = if (g) "Guitarra ${clave.substring(1)} %" else "Voz $clave %"
+            // p = punteo, r = rasgueo (🎼 Punteo / Rasgueo)
+            val pr = clave.length == 9 && (clave[0] == 'p' || clave[0] == 'r')
+            val carpeta = when {
+                g -> CARPETA_G
+                pr && clave[0] == 'p' -> PunteoRasgueo.CARPETA_P
+                pr -> PunteoRasgueo.CARPETA_R
+                else -> CARPETA
+            }
+            val patron = when {
+                g -> "Guitarra ${clave.substring(1)} %"
+                pr && clave[0] == 'p' -> "Punteo ${clave.substring(1)} %"
+                pr -> "Rasgueo ${clave.substring(1)} %"
+                else -> "Voz $clave %"
+            }
             prefs(ctx).getString(clave, null)?.let { s ->
                 val u = Uri.parse(s)
                 try { ctx.contentResolver.openFileDescriptor(u, "r")?.use { return u } } catch (e: Exception) {}
@@ -159,7 +171,8 @@ class VozService : Service() {
                 separar(p)
                 estados.remove(p.clave)
                 avisar(JSONObject().put("clave", p.clave).put("listo", true))
-                if (esGuitarra(p.clave)) aviso("🎸 Guitarra lista: ${p.titulo}", "Ábrela en el Reproductor JAT → 🎸 Acordes") else aviso("🎤 Voz lista: ${p.titulo}", "Ábrela en el Reproductor JAT → 🎸 Acordes")
+                if (PunteoRasgueo.esPunteo(p.clave)) aviso("🎼 Punteo y rasgueo listos: ${p.titulo}", "Toca la canción en la app para escucharlos y revisar")
+                else if (esGuitarra(p.clave)) aviso("🎸 Guitarra lista: ${p.titulo}", "Ábrela en el Reproductor JAT → 🎸 Acordes") else aviso("🎤 Voz lista: ${p.titulo}", "Ábrela en el Reproductor JAT → 🎸 Acordes")
             } catch (e: Throwable) {
                 estados.remove(p.clave)
                 if (cancelar == p.clave) continue
@@ -181,6 +194,14 @@ class VozService : Service() {
     // ---------- Pasos ----------
 
     private fun separar(p: Pedido) {
+        if (PunteoRasgueo.esPunteo(p.clave)) {
+            PunteoRasgueo(this).separar(p, { v, txt ->
+                estados[p.clave]?.put("p", v)?.put("txt", txt)
+                avisar(JSONObject().put("clave", p.clave).put("p", v).put("txt", txt))
+                notificar(p.titulo, txt, v)
+            }, { cancelar == p.clave })
+            return
+        }
         Separador(this).separar(p, { v, txt ->
             estados[p.clave]?.put("p", v)?.put("txt", txt)
             avisar(JSONObject().put("clave", p.clave).put("p", v).put("txt", txt))

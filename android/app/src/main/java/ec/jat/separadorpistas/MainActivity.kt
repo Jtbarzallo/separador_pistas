@@ -107,9 +107,9 @@ class MainActivity : Activity() {
 
     // ---------------- Pantalla ----------------
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun boton(texto: String, fondo: Int, letra: Int = Color.WHITE): Button = Button(this).apply {
+    fun boton(texto: String, fondo: Int, letra: Int = Color.WHITE): Button = Button(this).apply {
         text = texto; isAllCaps = false; textSize = 17f; setTextColor(letra); typeface = Typeface.DEFAULT_BOLD
         background = GradientDrawable().apply { setColor(fondo); cornerRadius = dp(12).toFloat() }
         setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -199,6 +199,10 @@ class MainActivity : Activity() {
             fila.addView(botonPista(c, c.clave, "🎤 Voz"), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
             fila.addView(botonPista(c, "g" + c.clave, "🎸 Guitarra"), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             caja.addView(fila)
+            // 🎼 Punteo / Rasgueo: aparece cuando la guitarra ya está separada
+            if (listas["g" + c.clave] == true || VozService.estados.containsKey("p" + c.clave)) {
+                caja.addView(botonPunteo(c), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+            }
             return caja
         }
     }
@@ -228,6 +232,33 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    /** 🎼 Punteo / Rasgueo: separar · avance · ✔ revisar (abre la pantalla de revisión). */
+    private fun botonPunteo(c: Cancion): Button {
+        val clave = "p" + c.clave
+        val trabajando = VozService.estados[clave]
+        return when {
+            trabajando != null -> {
+                val pct = (trabajando.optDouble("p", 0.0) * 100).toInt()
+                boton("🎼 Punteo / Rasgueo ⏳ $pct %  ✕", Color.parseColor("#B26A00")).apply {
+                    setOnClickListener { VozService.cancelarClave(clave); toast("Cancelado: punteo / rasgueo"); adaptador.notifyDataSetChanged() }
+                }
+            }
+            listas[clave] == true -> boton("🎼 Punteo / Rasgueo ✔ · escuchar y revisar", Color.parseColor("#E8E4F8"), Color.parseColor("#3C3489")).apply {
+                setOnClickListener { Revision(this@MainActivity, c).mostrar() }
+            }
+            else -> boton("🎼 Separar punteo y rasgueo", Color.parseColor("#534AB7")).apply {
+                setOnClickListener { pedirPunteo(c) }
+            }
+        }
+    }
+
+    fun pedirPunteo(c: Cancion) {
+        val titulo = c.titulo + if (c.artista.isNotBlank()) " - " + c.artista else ""
+        VozService.pedir(this, VozService.Pedido(c.id, "p" + c.clave, titulo))
+        toast("🎼 Punteo / Rasgueo: en cola. Sigue aunque salgas de la app.")
+        adaptador.notifyDataSetChanged()
     }
 
     private fun filtrar(q: String) {
@@ -277,6 +308,7 @@ class MainActivity : Activity() {
                 val v = VozService.buscar(this, c.clave) != null
                 val g = VozService.buscar(this, "g" + c.clave) != null
                 listas[c.clave] = v; listas["g" + c.clave] = g
+                listas["p" + c.clave] = g && VozService.buscar(this, "p" + c.clave) != null
                 if (v) voces++; if (g) guitarras++
                 if (i % 40 == 39) main.post { adaptador.notifyDataSetChanged() }
             }
@@ -340,7 +372,7 @@ class MainActivity : Activity() {
         if (i != null) startActivity(i) else toast("El Reproductor JAT no está instalado")
     }
 
-    private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
+    fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
 
     private fun tienePermiso(): Boolean {
         val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
