@@ -1,0 +1,29 @@
+# Android / Gradle
+.gradle/
+android/.gradle/
+build/
+android/app/build/
+android/local.properties
+android/captures/
+*.iml
+.idea/
+.vscode/
+*.log
+*.apk
+*.aab
+*.jks
+*.keystore
+# la llave de firma de las apps JAT SÍ va (para que las actualizaciones se instalen encima)
+!android/app/jat.keystore
+
+# Modelos y audio de pruebas
+*.onnx
+*.wav
+*.mp3
+*.m4a
+
+# Entorno y sistema
+.env
+*.env
+.DS_Store
+Thumbs.db
