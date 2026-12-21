@@ -23,7 +23,7 @@
     <application
         android:allowBackup="true"
         android:largeHeap="true"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/jat_sello"
         android:label="Separador de Pistas"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity

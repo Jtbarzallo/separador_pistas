@@ -25,3 +25,7 @@ Cada cambio, de lo más nuevo a lo más antiguo. Antes de cada cambio se revisa 
 **Checklist:** 1) MEJORAS.md ✔ 2) código de separación copiado sin cambios (solo el paquete) ✔ 3) pantalla nativa ✔ 4) workflow con registro de errores ✔ 5) subir a GitHub (cuando exista el repo) 6) compilar y que Jorge pruebe
 
 **Respaldo:** las pistas quedan en Descargas/ReproductorJAT (fuera de la app). El ajuste de WiFi se vuelve a prender con un toque.
+
+## 20 dic 2026 — 🔴 Ícono nuevo: sello de cera
+- Ícono cambiado al sello de cera de JAT (dibujado por código, liviano): cera gruesa con relieve, brillo y burbujas; símbolo de la app en metal cromado. Colores por tipo: rojo = música, verde oscuro = estudio, azul = trabajo, negro = herramientas.
+- Archivos: res/drawable/jat_sello_bg.xml, jat_sello_fg.xml, mipmap-anydpi-v26/jat_sello.xml y PNG por densidad (si es Android); .ico / favicon / sello.png según el programa. Los íconos viejos quedan sin usar.
