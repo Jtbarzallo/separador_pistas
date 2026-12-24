@@ -7,6 +7,21 @@ Cada cambio, de lo más nuevo a lo más antiguo. Antes de cada cambio se revisa 
 
 ---
 
+## 24 dic 2026 (2) — 🎧 Varias pistas a la vez y punteo/rasgueo sin esperar
+**Reporte de Jorge (Redmi, "No Te Vayas Nunca"):** "Punteo y rasgueo" llevaba más de una hora en 0 %. Pidió poder oír dos o más pistas a la vez.
+
+**Causa del 0 %:** todo iba en una sola fila; el punteo esperaba a que terminaran las canciones que se estaban separando en 6 pistas, y la pantalla decía "0 %" en vez de "En espera".
+
+**Checklist**
+- [x] Dos filas en VozService: el punteo (corto) trabaja aunque se esté separando otra canción
+- [x] Si algo espera, lo dice y detrás de cuál canción; el avance se ve con palabras y botón "Detener" aparte
+- [x] "Solo" se puede marcar en varias pistas: suenan juntas; "Suenan: Voz + Guitarra"; botón "Oír todas"
+- [x] De paso: al detener una canción avisaba "lista" (no lo estaba); y pedirla otra vez enseguida podía perderse
+- [x] Pruebas nuevas: 2 y 3 pistas juntas; punteo que termina mientras se separa otra canción
+- [ ] Falta: confirmar en el Redmi
+
+---
+
 ## 24 dic 2026 — 🤖 Seis pistas con Demucs, canciones, pistas y partituras en un solo lugar
 **Pedido de Jorge:** cambiar la separación de voz y guitarra por la de todas las pistas (Demucs), y poder ver las canciones, sus pistas y sus archivos XML.
 

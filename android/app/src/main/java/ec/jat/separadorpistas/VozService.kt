@@ -60,23 +60,32 @@ class VozService : Service() {
         fun esGuitarra(clave: String) = clave.length == 9 && clave[0] == 'g'
 
 
-        private val cola = LinkedBlockingQueue<Pedido>()
+        /** Dos filas que trabajan a la vez: las seis pistas (lento) y el punteo/rasgueo (corto), para que uno no espere al otro. */
+        private class Fila { val cola = LinkedBlockingQueue<Pedido>(); var vivo = false; @Volatile var haciendo = "" }
+        private val filas = arrayOf(Fila(), Fila())
+        private fun fila(clave: String) = filas[if (PunteoRasgueo.esPunteo(clave)) 1 else 0]
         /** clave → {p: 0..1, txt: "…"} mientras está en cola o trabajando. */
         val estados = ConcurrentHashMap<String, JSONObject>()
-        @Volatile var cancelar: String? = null
-        @Volatile var vivo = false
+        private val cancelados: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        /** Si todavía espera su turno, lo dice (y detrás de cuál); si ya trabaja, null. */
+        fun espera(clave: String): String? {
+            val f = fila(clave); val i = f.cola.indexOfFirst { it.clave == clave }
+            return if (i < 0) null else if (f.haciendo.isEmpty()) "Empezando…" else if (i == 0) "En espera: sigue después de \"${f.haciendo}\"" else "En espera: hay ${i + 1} canciones antes"
+        }
+        fun texto(clave: String) = espera(clave) ?: estados[clave]?.let { val p = (it.optDouble("p", 0.0) * 100).toInt(); it.optString("txt").let { t -> if ('%' in t || p == 0) t else "$t $p %" } } ?: ""
 
         fun pedir(ctx: Context, p: Pedido) {
             if (estados.containsKey(p.clave)) return
             estados[p.clave] = JSONObject().put("p", 0.0).put("txt", "En espera…").put("titulo", p.titulo)
-            synchronized(cola) { cola.add(p) }
+            synchronized(filas) { fila(p.clave).cola.add(p) }
             val i = Intent(ctx, VozService::class.java)
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         }
 
         fun cancelarClave(clave: String) {
-            cola.removeAll { it.clave == clave }
-            cancelar = clave
+            fila(clave).cola.removeAll { it.clave == clave }
+            cancelados.add(clave)
             if (estados.remove(clave) != null) avisar(JSONObject().put("clave", clave).put("cancelado", true))
         }
 
@@ -134,7 +143,7 @@ class VozService : Service() {
     }
 
     private var wl: PowerManager.WakeLock? = null
-    private var hilo: Thread? = null
+    @Volatile private var ultimo = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -143,11 +152,13 @@ class VozService : Service() {
         val n = notif("Separando la canción…", -1.0)
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else startForeground(NOTIF, n)
-        if (!vivo) {
-            vivo = true
-            wl = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jat:voz").apply { acquire(3 * 60 * 60 * 1000L) }
-            hilo = Thread({ trabajar() }, "voz").also { it.start() }
+        ultimo = startId
+        if (wl == null) wl = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jat:voz").apply { setReferenceCounted(false) }
+        val nada = synchronized(filas) {
+            for (f in filas) if (!f.vivo && f.cola.isNotEmpty()) { f.vivo = true; Thread({ trabajar(f) }, "voz").start() }
+            filas.none { it.vivo }
         }
+        if (nada) terminar()
         return START_NOT_STICKY
     }
 
@@ -156,26 +167,33 @@ class VozService : Service() {
         super.onDestroy()
     }
 
-    private fun trabajar() {
-        Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+    private fun terminar() { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(ultimo) }
+
+    private fun trabajar(f: Fila) {
+        Process.setThreadPriority(if (f === filas[1]) Process.THREAD_PRIORITY_DEFAULT else Process.THREAD_PRIORITY_BACKGROUND)
         while (true) {
-            val p = cola.poll()
+            val p = f.cola.poll()
             if (p == null) {
-                val vacia = synchronized(cola) { cola.isEmpty().also { if (it) vivo = false } }
-                if (vacia) break
-                continue
+                f.haciendo = ""
+                var sigue = false; var fin = false
+                synchronized(filas) { if (f.cola.isEmpty()) { f.vivo = false; fin = filas.none { it.vivo } } else sigue = true }
+                if (sigue) continue
+                if (fin) { try { wl?.release() } catch (e: Exception) {}; terminar() }
+                return
             }
             if (!estados.containsKey(p.clave)) continue
-            cancelar = null
+            cancelados.remove(p.clave); f.haciendo = p.titulo; wl?.acquire(3 * 3600_000L)
+            val t0 = System.currentTimeMillis()
             try {
                 separar(p)
+                android.util.Log.i("SEPJAT", "LISTO ${p.clave[0]} ${p.titulo} en ${(System.currentTimeMillis() - t0) / 1000} s")
                 estados.remove(p.clave)
                 avisar(JSONObject().put("clave", p.clave).put("listo", true))
                 if (PunteoRasgueo.esPunteo(p.clave)) aviso("🎼 Punteo y rasgueo listos: ${p.titulo}", "Toca la canción en la app para escucharlos y revisar")
                 else aviso("✔ Seis pistas listas: ${p.titulo}", "Toca la canción en la app para oírlas")
             } catch (e: Throwable) {
-                estados.remove(p.clave)
-                if (cancelar == p.clave) continue
+                if (p.clave in cancelados) continue                       // lo detuvo Jorge (y quizá ya lo pidió otra vez)
+                estados.remove(p.clave); android.util.Log.w("SEPJAT", "FALLO ${p.titulo}", e)
                 val txt = when (e) {
                     is OutOfMemoryError -> "El celular se quedó sin memoria."
                     is java.io.IOException -> "No se pudo descargar o guardar (${e.message ?: "revisa el internet"})."
@@ -185,12 +203,6 @@ class VozService : Service() {
                 aviso("⚠ No se pudo separar", p.titulo + ": " + txt)
             }
         }
-        try { wl?.release() } catch (e: Exception) {}
-        wl = null
-        stopForeground(STOP_FOREGROUND_DETACH)
-        stopSelf()
-    }
-
     // ---------- Pasos ----------
 
     private fun separar(p: Pedido) {
@@ -199,7 +211,7 @@ class VozService : Service() {
                 estados[p.clave]?.put("p", v)?.put("txt", txt)
                 avisar(JSONObject().put("clave", p.clave).put("p", v).put("txt", txt))
                 notificar(p.titulo, txt, v)
-            }, { cancelar == p.clave })
+            }, { p.clave in cancelados })
             return
         }
         val c = p.cancion ?: throw Exception("canción")
@@ -208,7 +220,7 @@ class VozService : Service() {
             avisar(JSONObject().put("clave", p.clave).put("p", v).put("txt", txt))
             notificar(p.titulo, txt, v)
         }
-        try { if (!Seis.separar(this, c, if (Mezcla.sonando) 2 else 4) { cancelar != p.clave } && cancelar != p.clave) throw Exception(Seis.estado.ifEmpty { "ya hay otra separándose" }) } finally { Seis.alAvanzar = null }
+        try { if (!Seis.separar(this, c, if (Mezcla.sonando) 2 else 4) { p.clave !in cancelados }) throw Exception(Seis.estado.ifEmpty { "ya hay otra separándose" }) } finally { Seis.alAvanzar = null }
     }
 
 

@@ -15,6 +15,11 @@ import android.net.Uri
 class Mezcla(private val ctx: Context, private val uri: Uri, private val alCambiar: () -> Unit) {
     companion object { @Volatile var sonando = false }
     val suena = BooleanArray(6) { true }
+    /** Las elegidas con "Solo": suenan juntas todas las que se marquen; sin ninguna, suena todo. */
+    val solo = BooleanArray(6)
+    fun elegir(i: Int) { solo[i] = !solo[i]; val hay = solo.any { it }; for (k in 0..5) suena[k] = !hay || solo[k] }
+    fun callar(i: Int) { if (solo.any { it }) elegir(i) else suena[i] = !suena[i] }
+    fun todas() { solo.fill(false); suena.fill(true) }
     @Volatile var tocando = false; private set
     @Volatile private var ir = -1L; @Volatile private var fin = false
     @Volatile var cuadro = 0L; private set
