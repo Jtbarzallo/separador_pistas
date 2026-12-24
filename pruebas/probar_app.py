@@ -67,7 +67,7 @@ toca('Tocar las pistas'); time.sleep(4); a = t_(); time.sleep(4); b = t_(); ok(a
 toca('Solo Voz'); time.sleep(1); foto('7_solo_voz'); ok(bool(halla('Bajo: callada')) and bool(halla('Voz: suena')), 'solo la voz')
 toca('Solo Guitarra'); time.sleep(1); foto('7b_dos_juntas'); ok(bool(halla('Suenan: Voz + Guitarra')) and bool(halla('Bajo: callada')), 'dos pistas a la vez'); toca('Solo Batería'); ok(bool(halla('Suenan: Voz + Batería + Guitarra')), 'tres pistas a la vez'); toca('Solo Voz'); ok(bool(halla('Suenan: Batería + Guitarra')), 'quita una y siguen las otras')
 toca('Oír todas', 2); ok(bool(halla('Bajo: suena')), 'vuelven todas'); q = barra(); sh(f'input tap {q[0]+(q[2]-q[0])*3//4} {(q[1]+q[3])//2}'); time.sleep(2); c = t_(); ok(c.startswith('0:3'), 'salta: ' + c); toca('Pausar')
-toca('Crear partitura', 4); time.sleep(1); foto('8_escribiendo'); ok(espera(lambda: logs('PARTITURA Himno'), 120), 'escribe la partitura: ' + ' '.join(logs('PARTITURA Himno')[-1:])[-80:]); time.sleep(3)
+toca('Crear partitura de voz y bajo', 5); time.sleep(1); foto('8_escribiendo'); ok(espera(lambda: logs('PARTITURA Himno'), 120), 'escribe la partitura: ' + ' '.join(logs('PARTITURA Himno')[-1:])[-80:]); time.sleep(3)
 z = sh('ls /sdcard/Download/SeparadorJAT/Partituras/').strip(); ok(z.startswith(f'Partitura {hue}') and z.endswith('.mxl'), 'archivo: ' + z); adb('pull', '/sdcard/Download/SeparadorJAT/Partituras/' + z, '/tmp/p.mxl')
 x = zipfile.ZipFile('/tmp/p.mxl').read('partitura.xml').decode(); r = ET.fromstring(x); ns = [[int(12*(int(n.find('pitch/octave').text)+1)) + dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11)[n.find('pitch/step').text] + int(n.findtext('pitch/alter', '0')) for n in p.iter('note') if n.find('pitch') is not None and 'stop' not in [t.get('type') for t in n.findall('tie')]] for p in r.findall('part')]
 import difflib
@@ -76,6 +76,25 @@ for nom, a, v in (('voz', ns[0], M), ('bajo', ns[-1], B)): k = sum(m.size for m 
 open('capturas/alegria.mxl', 'wb').write(open('/tmp/p.mxl', 'rb').read())
 foto('9_partituras'); toca('👁 Ver', 3); ok(espera(lambda: logs('PARTITURA DIBUJADA'), 60) and 'DIBUJADA: -1' not in logs('PARTITURA DIBUJADA')[-1], 'se ve la partitura'); time.sleep(2); foto('10_ver'); toca('Más grande'); time.sleep(3); foto('11_grande'); toca('Cerrar partitura')
 toca('Enviar', 4); time.sleep(2); foto('12_enviar'); sh('input keyevent 4'); time.sleep(1); toca('Abrir con MuseScore'); time.sleep(1.5); ok(not logs('FATAL'), 'sin MuseScore instalado no se cae')
+# piano y guitarra: varias notas a la vez
+def hoja(z):
+    adb('pull', '/sdcard/Download/SeparadorJAT/Partituras/' + z, '/tmp/v.mxl'); r = ET.fromstring(zipfile.ZipFile('/tmp/v.mxl').read('partitura.xml').decode()); F = set(); ac = []; d0 = dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11)
+    for c, m in enumerate(r.find('part').findall('measure')):
+        t = u = 0
+        for e in m:
+            d = int(e.findtext('duration', '0'))
+            if e.tag == 'backup': t -= d
+            if e.tag == 'harmony': ac.append(e.findtext('root/root-step') + e.find('kind').get('text'))
+            if e.tag == 'note':
+                if e.find('chord') is None: u = t; t += d
+                if e.find('pitch') is not None and 'stop' not in [k.get('type') for k in e.findall('tie')]: F.add((c * 16 + u, 12 * (int(e.findtext('pitch/octave')) + 1) + d0[e.findtext('pitch/step')] + int(e.findtext('pitch/alter', '0'))))
+        assert t == 16, f'compás {c + 1} no cuadra: {t}'
+    return r, F, ac
+def busca(q): return next((l for l in sh('ls /sdcard/Download/SeparadorJAT/Partituras/').splitlines() if q in l), '')
+arriba(); toca('Crear partitura de piano', 6); ok(espera(lambda: logs('PARTITURA (piano)'), 120), 'partitura de piano: ' + ' '.join(logs('PARTITURA (piano)')[-1:])[-90:]); time.sleep(3); r2, F2, a2 = hoja(busca('(piano)')); ok(r2.findtext('.//staves') == '2' and len(F2) > 60 and set(a2) <= {'C', 'G', 'Em', 'Am', 'F', 'Dm'} and 'G' in a2, f'dos pentagramas, {len(F2)} notas, acordes {a2[:8]}')
+arriba(); n0 = len(logs('PARTITURA DIBUJADA')); b_ = [n for n in nodos() if n.get('text') == '👁 Ver']
+while len(b_) < 2: sh('input swipe 100 1500 100 1000 400'); time.sleep(.7); b_ = [n for n in nodos() if n.get('text') == '👁 Ver']
+foto('21_botones'); k_ = list(map(int, re.findall(r'\d+', b_[-1].get('bounds')))); sh(f'input tap {(k_[0]+k_[2])//2} {(k_[1]+k_[3])//2}'); ok(espera(lambda: len(logs('PARTITURA DIBUJADA')) > n0, 60) and 'DIBUJADA: -1' not in logs('PARTITURA DIBUJADA')[-1], 'se ve la de piano'); time.sleep(2); foto('22_piano'); toca('Cerrar partitura')
 # el punteo no espera a que terminen las otras canciones
 arriba(); toca('Volver a la lista'); toca('Canción de JAT 8D'); toca('Separar en 6 pistas'); ok(espera(lambda: halla('Separando') or halla('Preparando'), 60), 'otra canción se está separando'); arriba(); toca('Volver a la lista'); toca('Himno a la alegría')
 toca('Separar punteo y rasgueo', 6); time.sleep(1); foto('13a_punteo'); ok(espera(lambda: logs('LISTO p Himno'), 120), 'punteo y rasgueo termina: ' + ' '.join(logs('LISTO p')[-1:])[-60:]); ok(not logs('SEPARADA Canción'), 'sin esperar a la otra canción'); time.sleep(3)
@@ -103,6 +122,9 @@ h2 = hashlib.sha1(f'otra.mp3|{os.path.getsize("/tmp/otra.mp3")}'.encode()).hexdi
 ok(' '.join(n.get('text', '') for n in nodos()).count('6 pistas') == 2, 'lo que separó JAT 8D aparece solo'); foto('15_lista'); toca('Canción de JAT 8D'); toca('Preparar guitarra', 6); time.sleep(8); ok(sh('ls /sdcard/Download/ReproductorJAT/Guitarras/').count('Guitarra ') == 2, 'prepara la guitarra para Tablaturas'); arriba(); toca('Volver a la lista')
 toca('Más opciones'); foto('16_menu'); toca('Separar de noche'); time.sleep(1); ok('.Noche' in sh(f'dumpsys jobscheduler {P}'), 'trabajo nocturno programado')
 sh(f'am force-stop {P}'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4); ok(' '.join(n.get('text', '') for n in nodos()).count('6 pistas') == 2, 'al reabrir recuerda todo')
+adb('push', 'pruebas/arpegios.mp3', '/sdcard/Music/arpegios.mp3'); escanea(); time.sleep(3); sh(f'am force-stop {P}'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4); toca('Arpegios'); toca('Separar en 6 pistas'); ok(espera(lambda: logs('SEPARADA Arpegios'), 300), 'separa la canción de guitarra'); time.sleep(4)
+import json; V = {tuple(v) for v in json.load(open('pruebas/arpegios.json'))}; toca('Crear partitura de guitarra', 6); ok(espera(lambda: logs('PARTITURA (guitarra)'), 120), 'partitura de guitarra: ' + ' '.join(logs('PARTITURA (guitarra)')[-1:])[-90:]); time.sleep(3); r3, F3, a3 = hoja(busca('(guitarra)')); ok(len(F3 & V) >= .85 * len(V), f'guitarra: {len(F3 & V)} de {len(V)} notas en su lugar exacto, sobran {len(F3 - V)}'); ok(a3[:4] == ['Am', 'F', 'C', 'G'], f'acordes: {a3}')
+arriba(); n0 = len(logs('PARTITURA DIBUJADA')); foto('23_lista'); toca('👁 Ver', 4); ok(espera(lambda: len(logs('PARTITURA DIBUJADA')) > n0, 60), 'se ve la de guitarra'); time.sleep(2); foto('24_guitarra'); toca('Cerrar partitura')
 sh(f'monkey -p {P} --throttle 60 --pct-syskeys 0 --pct-appswitch 0 -s 7 1200', t=300); time.sleep(2)
 log = adb('logcat', '-d'); open('capturas/log.txt', 'w').write('\n'.join(l for l in log.splitlines() if 'SEPJAT' in l or 'AndroidRuntime' in l or 'chromium' in l or P in l)[-60000:])
 ok(f'Process: {P}' not in log and f'ANR in {P}' not in log, '1200 toques al azar: no se cierra'); L.close(); sys.exit(1 if mal else 0)

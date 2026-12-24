@@ -327,18 +327,21 @@ class MainActivity : Activity() {
             mas(fila(boton("👁 Ver", MORADO).apply { setOnClickListener { ver(p) } }, boton("MuseScore", Color.parseColor("#E8E4F8"), Color.parseColor("#3C3489")).apply { textSize = 15f; contentDescription = "Abrir con MuseScore"; setOnClickListener { enviar(p, true) } }, boton("Enviar", Color.parseColor("#E8E4F8"), Color.parseColor("#3C3489")).apply { textSize = 15f; setOnClickListener { enviar(p, false) } }), 8) }, 10)
         if (escribiendo == s.huella) mas(texto("⏳ $escribeTxt", 17f, NARANJA, true), 10)
         else if (s.huella in hechas) {
-            mas(boton("✍ Crear partitura (voz y bajo)", MORADO).apply { setOnClickListener { crear(s) } }, 10)
-            mas(texto("Es un borrador: el bajo sale bastante bien; el ritmo de la voz es aproximado y hay que corregirlo.", 15f, GRIS), 6)
+            mas(texto("✍ Crear partitura de:", 18f, TEXTO, true), 14)
+            mas(fila(boton("🎸 Guitarra", MORADO).apply { contentDescription = "Crear partitura de guitarra"; setOnClickListener { crear(s, 1) } }, boton("🎹 Piano", MORADO).apply { contentDescription = "Crear partitura de piano"; setOnClickListener { crear(s, 2) } }), 8)
+            mas(boton("🎤 Voz y bajo", MORADO).apply { contentDescription = "Crear partitura de voz y bajo"; setOnClickListener { crear(s, 0) } }, 8)
+            mas(texto("Son borradores para corregir. Guitarra y piano traen los acordes escritos arriba. El piano junta teclado, guitarra y otros, para tocar todo el acompañamiento.", 15f, GRIS), 8)
         } else mas(texto("Separa la canción para poder crear su partitura.", 16f, GRIS), 6)
         mas(boton("📂 Agregar un archivo XML o MXL", SUAVE, OSCURO).apply { setOnClickListener {
             try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_XML) } catch (e: Exception) { toast("No pude abrir tus archivos") } } }, 10)
     }
-    private fun crear(s: Cancion) {
+    private fun crear(s: Cancion, que: Int) {
         if (escribiendo != null) { toast("Espera a que termine la otra partitura"); return }
         escribiendo = s.huella; escribeTxt = "Empezando…"; pintarCancion(); val app = applicationContext
         Thread {
             var mal: String? = null
-            try { Partituras.crear(app, s) { t -> main.post { escribeTxt = t; if (abierta == s) pintarCancion() } } }
+            val decir = { t: String -> main.post { escribeTxt = t; if (abierta == s) pintarCancion() }; Unit }
+            try { if (que == 0) Partituras.crear(app, s, decir) else Partituras.crearVarias(app, s, que == 1, decir) }
             catch (e: Throwable) { android.util.Log.w("SEPJAT", "Partitura", e); mal = if (e is OutOfMemoryError) "Faltó memoria. Cierra otras apps e intenta otra vez." else e.message ?: "No se pudo" }
             val p = Partituras.leer(app)
             main.post { escribiendo = null; hojas = p; if (!isDestroyed) { toast(mal ?: "🎼 Partitura lista"); if (abierta == s) pintarCancion() else filtrar() } }

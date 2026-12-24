@@ -9,8 +9,11 @@ Revisar esta lista antes de cada cambio y agregar aquí cada mejora nueva.
 - [x] 2026-12-24: 🤖 las 6 pistas con Demucs, compartidas con JAT 8D; tocar, Solo y Callar; 🎼 partituras MXL (crear, ver, agregar, enviar); 🌙 separar de noche; 🔄 actualizar desde la app; menos núcleos si suena la mezcla
 - [x] 2026-12-24: 🎧 Solo en varias pistas a la vez; punteo/rasgueo en su propia fila; aviso claro de "En espera"
 - [x] 2026-12-24: 🌊 onda con lupa, imán, nota a nota, repetir y varias partes marcadas en Punteo / Rasgueo
+- [x] 2026-12-24: 🎸🎹 partitura de guitarra y de piano, con los acordes escritos
 
 ## Pendientes
+- [ ] 🎼 Partitura solo del punteo (con la pista de punteo ya separada)
+- [ ] 🐢 Partitura fácil: solo la melodía y los acordes, para tocar rápido
 - [ ] 🎼 Limpiar mejor el punteo aprendiendo las notas de las partes marcadas (hoy mejora más dónde está que lo limpio que suena)
 - [ ] 🌊 Llevar la onda con lupa a la pantalla de las seis pistas
 - [ ] 🎼 Que el Reproductor JAT y Tablaturas JAT usen las pistas de Punteo / Rasgueo

@@ -1,5 +1,8 @@
 package ec.jat.separadorpistas
 
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -7,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import java.nio.FloatBuffer
 import java.util.zip.ZipInputStream
 
 /** Las partituras de cada canción: archivos MXL o XML en Descargas/SeparadorJAT/Partituras (quedan aunque se desinstale la app). */
@@ -50,9 +54,38 @@ object Partituras {
         val i = Notas.primero(nb, nv, pulso); val partes = ArrayList<Notas.Parte>()
         if (nv.size >= 4) partes.add(Notas.Parte("Voz", false, Notas.escribir(nv, pulso, i, true)))
         if (nb.size >= 4) partes.add(Notas.Parte("Bajo", true, Notas.escribir(nb, pulso, i, false)))
-        val n = leer(ctx).count { it.huella == s.huella }
+        val n = leer(ctx).count { it.huella == s.huella && "(voz y bajo" in it.nombre }
         guardar(ctx, s.huella, s.titulo.take(50) + " (voz y bajo${if (n > 0) " ${n + 1}" else ""}).mxl", Notas.mxl(Notas.xml(s.titulo, Notas.velocidad(pulso), partes)))
         android.util.Log.i("SEPJAT", "PARTITURA ${s.titulo}: ${nv.size} notas de voz, ${nb.size} de bajo, ${Math.round(Notas.velocidad(pulso))} por minuto")
+    }
+
+    /**
+     * Guitarra o piano: varias notas a la vez, con el modelo Basic Pitch (Spotify, Apache 2.0; va dentro de la app, 230 KB).
+     * El piano reúne teclado, guitarra y otros: el separador suele repartir el piano entre esas tres pistas.
+     */
+    fun crearVarias(ctx: Context, s: MainActivity.Cancion, guitarra: Boolean, decir: (String) -> Unit) {
+        val h = Pistas.leer(ctx)[s.huella] ?: throw Exception("Primero separa la canción."); val que = if (guitarra) "la guitarra" else "el piano"; val t0 = System.currentTimeMillis()
+        decir("Buscando el ritmo en la batería…")
+        val (bat, tec) = par(ctx, h.uri, 1, !guitarra); val pulso = Notas.pulso(bat)
+        val nb = Notas.escuchar(Notas.mitad(Notas.mitad(par(ctx, h.uri, 0, true).second!!)), 5512, 30.0, 400.0, .08)
+        decir("Escuchando $que…")
+        val (g, otros) = par(ctx, h.uri, 2, !guitarra); if (!guitarra) for (i in g.indices) g[i] += otros!![i] + (if (i < tec!!.size) tec[i] else 0f)
+        val env = OrtEnvironment.getEnvironment(); var ult = 0
+        val r = env.createSession(ctx.assets.open("notas.onnx").use { it.readBytes() }, OrtSession.SessionOptions().apply { setIntraOpNumThreads(2) }).use { ses ->
+            val nota = ses.outputNames.first { it.endsWith(":1") }; val golpe = ses.outputNames.first { it.endsWith(":2") }; val y = FloatArray(Varias.CUADROS * Varias.TECLAS)
+            Varias.mirar(g, { x, a, b ->
+                OnnxTensor.createTensor(env, FloatBuffer.wrap(x), longArrayOf(1, Varias.VENTANA.toLong(), 1)).use { t -> ses.run(mapOf(ses.inputNames.first() to t), setOf(nota, golpe)).use { o ->
+                    for ((n, d) in listOf(nota to a, golpe to b)) { (o.get(n).get() as OnnxTensor).floatBuffer.get(y); for (i in d.indices) System.arraycopy(y, i * Varias.TECLAS, d[i], 0, Varias.TECLAS) } } }
+            }, { p -> val v = (p * 10).toInt() * 10; if (v != ult) { ult = v; decir("Escuchando $que: $v %") } })
+        }
+        val l = if (guitarra) Varias.guitarra(r) else Varias.piano(r)
+        if (l.size < 12) throw Exception("Casi no encontré $que en esta canción.")
+        decir("Escribiendo la partitura…")
+        val i = Notas.primero(nb, l, pulso); val ac = Notas.acordes(l, nb, pulso, i)
+        val parte = if (guitarra) Varias.parteGuitarra(l, ac, pulso, i) else Varias.partePiano(l, ac, pulso, i); val nom = if (guitarra) "guitarra" else "piano"
+        val n = leer(ctx).count { it.huella == s.huella && "($nom" in it.nombre }
+        guardar(ctx, s.huella, s.titulo.take(50) + " ($nom${if (n > 0) " ${n + 1}" else ""}).mxl", Notas.mxl(Notas.xml(s.titulo, Notas.velocidad(pulso), listOf(parte))))
+        android.util.Log.i("SEPJAT", "PARTITURA ($nom) ${s.titulo}: ${l.size} notas, ${ac.count { it.isNotEmpty() }} cambios de acorde, ${Math.round(Notas.velocidad(pulso))} por minuto, en ${(System.currentTimeMillis() - t0) / 1000} s")
     }
 
     /** Un par de pistas a 22050 muestras por segundo. */

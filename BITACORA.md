@@ -7,6 +7,32 @@ Cada cambio, de lo más nuevo a lo más antiguo. Antes de cada cambio se revisa 
 
 ---
 
+## 24 dic 2026 (4) — 🎸🎹 Partitura de guitarra y de piano
+**Pedido de Jorge:** la de voz y bajo le sirve, pero sería mejor guitarra o piano.
+
+**Lluvia de ideas → elegido:** Basic Pitch (Spotify, Apache 2.0): lee varias notas a la vez y pesa 230 KB; va dentro de la app y no usa internet. Guitarra en un pentagrama; piano en dos (mano derecha e izquierda); nombre del acorde arriba. Voz y bajo se conserva.
+
+**Medido con 5 canciones inventadas, con sonidos de guitarra y piano, ya separadas en pistas (notas en su lugar exacto del compás):**
+| Canción | Guitarra | Piano |
+|---|---|---|
+| punteo | 97 de 97 (sobra 1) | |
+| arpegio | 124 de 128 (sobran 38) | |
+| arpegio + piano | 152 de 160 (sobran 93: son del piano) | 221 de 309 |
+| rasgueo + piano | 420 de 600 | 448 de 702 |
+| piano solo | | 134 de 174 |
+
+Acordes: 189 de 200 medios compases contando cada canción una vez. Pulso exacto en las cinco.
+
+**Decisión:** el separador reparte el piano entre teclado, guitarra y otros; por eso la partitura de piano junta las tres (es todo el acompañamiento para tocar en piano).
+
+**Checklist**
+- [x] Varias.java (arma las notas) y Notas.java (acordes, dos pentagramas, nombres de acordes)
+- [x] Botones: Guitarra, Piano, Voz y bajo
+- [x] Pruebas en el Android simulado con respuesta conocida
+- [ ] Falta: oírla con una canción de Jorge; en música real va a fallar más que en la inventada
+
+---
+
 ## 24 dic 2026 (3) — 🌊 Onda con lupa y varias partes marcadas
 **Pedido de Jorge:** poner la canción exactamente donde empieza el punteo era difícil con la barra y los saltos de 5 s; y al marcar otra parte se borraba la primera. Probó dos muestras y aprobó la segunda.
 
