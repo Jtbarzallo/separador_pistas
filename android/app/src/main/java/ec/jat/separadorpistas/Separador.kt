@@ -42,6 +42,7 @@ import java.util.concurrent.LinkedBlockingQueue
 class Separador(private val ctx: Context) {
 
     companion object { const val SR = 44100 }
+    var cancelado: () -> Boolean = { false }
 
     /** Pasa la canción a muestras estéreo (float) en un archivo temporal. Devuelve (cuadros, muestras por segundo). */
     fun decodificar(uri: Uri, salida: File): Pair<Long, Int> {

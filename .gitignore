@@ -20,6 +20,7 @@ android/captures/
 *.onnx
 *.wav
 *.mp3
+!pruebas/alegria.mp3
 *.m4a
 
 # Entorno y sistema
