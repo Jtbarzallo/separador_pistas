@@ -1,0 +1,84 @@
+"""Usa el Separador como una persona, en un Android simulado, y guarda capturas."""
+import subprocess as sp, re, time, os, sys
+import xml.etree.ElementTree as ET
+os.makedirs('capturas', exist_ok=True); L = open('capturas/resultado.txt', 'w'); mal = 0
+def adb(*a, t=90): return sp.run(['adb', *a], capture_output=True, timeout=t).stdout.decode('utf8', 'replace')
+def sh(c, t=90): return adb('shell', c, t=t)
+def ok(b, t):
+    global mal; mal += not b; s = ('OK  ' if b else 'MAL ') + t; print(s, flush=True); L.write(s + '\n'); L.flush()
+def foto(n): open(f'capturas/{n}.png', 'wb').write(sp.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
+U = None
+def nodos():
+    global U
+    import uiautomator2                      # lee la pantalla aunque el reloj de la canción se mueva
+    for _ in range(4):
+        try:
+            U = U or uiautomator2.connect(); U.settings['wait_timeout'] = 1
+            return list(ET.fromstring(U.dump_hierarchy().encode()).iter('node'))
+        except Exception as e: print('pantalla:', e); U = None; time.sleep(2)
+    return []
+def halla(t):
+    t = t.lower(); ns = [(n, (n.get('text', '') + '|' + n.get('content-desc', '')).lower()) for n in nodos()]
+    ns = [n for n, x in ns if t in x.split('|')] or [n for n, x in ns if t in x and len(t) > 2]
+    if ns: return list(map(int, re.findall(r'\d+', ns[-1 if t == 'más opciones' else 0].get('bounds'))))
+def toca(t, baja=0):
+    for _ in range(baja + 1):
+        b = halla(t)
+        if b and b[3] - b[1] > 40: sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1); return True
+        sh('input swipe 100 1500 100 900 400'); time.sleep(.7)
+    ok(False, 'no encontré el botón: ' + t); return False
+import hashlib, zipfile, io
+P = 'ec.jat.separadorpistas'; logs = lambda t: [l for l in adb('logcat', '-d', '-s', 'SEPJAT').splitlines() if t in l]
+def espera(f, seg):
+    t = time.time()
+    while time.time() - t < seg:
+        if f(): return True
+        time.sleep(3)
+    return False
+arriba = lambda: [sh('input swipe 540 700 540 1900 200') for _ in range(5)]
+for _ in range(40):
+    if 'listo' in sh('touch /sdcard/Download/x && rm /sdcard/Download/x && echo listo'): break
+    time.sleep(2)
+time.sleep(8); sh('mkdir -p /sdcard/Music "/sdcard/Music/WhatsApp Audio" "/sdcard/Download/JAT8D/Grabaciones separadas"')
+sp.run('ffmpeg -v error -y -i pruebas/alegria.mp3 -t 20 -metadata title="Canción de JAT 8D" -metadata artist="Prueba" -b:a 96k /tmp/otra.mp3', shell=True, check=True)
+adb('push', 'pruebas/alegria.mp3', '/sdcard/Music/alegria.mp3'); adb('push', '/tmp/otra.mp3', '/sdcard/Music/otra.mp3'); adb('push', '/tmp/otra.mp3', '/sdcard/Music/WhatsApp Audio/AUD-20261201-WA0001.mp3')
+escanea = lambda: sh('content call --uri content://media --method scan_volume --arg external_primary')
+for _ in range(15):
+    escanea(); time.sleep(4)
+    if sh('content query --uri content://media/external/audio/media --projection title:is_music').count('is_music=1') >= 2: break
+nodos(); print(adb('install', '-r', 'prueba.apk', t=180)); sh('svc wifi disable; svc data disable'); adb('logcat', '-c')
+sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4)
+for _ in range(2):
+    for n in nodos():
+        if n.get('resource-id', '').endswith('permission_allow_button'):
+            b = list(map(int, re.findall(r'\d+', n.get('bounds')))); sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); break
+time.sleep(2); foto('1_canciones'); tx = ' '.join(n.get('text', '') for n in nodos()); ok('Himno a la alegría' in tx and tx.count('Canción de JAT 8D') == 1 and tx.count('Sin separar') == 2, 'salen las canciones y no los audios de WhatsApp')
+toca('Himno a la alegría'); foto('2_sin_separar'); toca('Separar en 6 pistas'); ok(bool(halla('136 MB')), 'pide permiso antes de bajar el modelo'); foto('3_modelo'); toca('Descargar'); time.sleep(2); ok(bool(halla('Conéctate a WiFi')), 'sin WiFi no baja nada'); toca('Cancelar')
+sh('svc wifi enable'); time.sleep(15); toca('Separar en 6 pistas'); toca('Descargar'); time.sleep(3); foto('4_bajando'); ok(espera(lambda: halla('Detener'), 240), 'baja el modelo por WiFi y empieza sola'); sh('svc wifi disable; svc data disable')
+ok(espera(lambda: logs('pedazo 3 de'), 240), 'separa sin internet'); foto('5_separando'); toca('Detener'); time.sleep(20); n1 = logs('pedazo')[-1]
+toca('Separar en 6 pistas'); sh('input keyevent HOME'); ok(espera(lambda: logs('SEPARADA'), 600), 'se detiene, sigue y termina con la app en segundo plano: ' + ' '.join(logs('SEPARADA')[-1:])[-80:])
+ok(not logs('pedazo 1 de')[1:], 'no empezó de nuevo'); sh(f'am start -n {P}/.MainActivity'); time.sleep(4); foto('6_pistas'); ok(all(halla(t) for t in ('Voz', 'Batería', 'Teclado', 'Otros')), 'muestra las seis pistas')
+f = [x for x in sh('ls "/sdcard/Download/JAT8D/Grabaciones separadas/"').strip().splitlines()]; hue = hashlib.sha1(f'alegria.mp3|{os.path.getsize("pruebas/alegria.mp3")}'.encode()).hexdigest()[:12]
+ok(len(f) == 1 and f[0].startswith(f'Pistas {hue}'), f'archivo donde lo busca JAT 8D: {f}'); g = sh('ls /sdcard/Download/ReproductorJAT/Guitarras/').strip(); ok(g.startswith('Guitarra '), 'guitarra donde la busca Tablaturas: ' + g)
+def barra(): b = halla('Avance'); return b
+def t_(): return next((n.get('text') for n in nodos() if re.match(r'\d+:\d\d / ', n.get('text', ''))), '')
+toca('Tocar las pistas'); time.sleep(4); a = t_(); time.sleep(4); b = t_(); ok(a != b and bool(halla('Pausar')), f'suenan las pistas: {a} → {b}')
+toca('Solo Voz'); time.sleep(1); foto('7_solo_voz'); ok(bool(halla('Bajo: callada')) and bool(halla('Voz: suena')), 'solo la voz'); toca('Solo Voz'); ok(bool(halla('Bajo: suena')), 'vuelven todas'); q = barra(); sh(f'input tap {q[0]+(q[2]-q[0])*3//4} {(q[1]+q[3])//2}'); time.sleep(2); c = t_(); ok(c.startswith('0:3'), 'salta: ' + c); toca('Pausar')
+toca('Crear partitura', 4); time.sleep(1); foto('8_escribiendo'); ok(espera(lambda: logs('PARTITURA Himno'), 120), 'escribe la partitura: ' + ' '.join(logs('PARTITURA Himno')[-1:])[-80:]); time.sleep(3)
+z = sh('ls /sdcard/Download/SeparadorJAT/Partituras/').strip(); ok(z.startswith(f'Partitura {hue}') and z.endswith('.mxl'), 'archivo: ' + z); adb('pull', '/sdcard/Download/SeparadorJAT/Partituras/' + z, '/tmp/p.mxl')
+x = zipfile.ZipFile('/tmp/p.mxl').read('partitura.xml').decode(); r = ET.fromstring(x); ns = [[int(12*(int(n.find('pitch/octave').text)+1)) + dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11)[n.find('pitch/step').text] + int(n.findtext('pitch/alter', '0')) for n in p.iter('note') if n.find('pitch') is not None and 'stop' not in [t.get('type') for t in n.findall('tie')]] for p in r.findall('part')]
+import difflib
+M = [64,64,65,67,67,65,64,62,60,60,62,64,64,62,62,64,64,65,67,67,65,64,62,60,60,62,64,62,60,60]*2; B = [36,43,36,40,43,38,43,35,36,43,36,40,43,43,38,43]*4
+for nom, a, v in (('voz', ns[0], M), ('bajo', ns[-1], B)): k = sum(m.size for m in difflib.SequenceMatcher(None, a, v, False).get_matching_blocks()); ok(k >= .9 * len(v), f'{nom}: {k} de {len(v)} notas correctas en el celular')
+open('capturas/alegria.mxl', 'wb').write(open('/tmp/p.mxl', 'rb').read())
+foto('9_partituras'); toca('Ver', 3); ok(espera(lambda: logs('PARTITURA DIBUJADA'), 60) and 'DIBUJADA: -1' not in logs('PARTITURA DIBUJADA')[-1], 'se ve la partitura'); time.sleep(2); foto('10_ver'); toca('Más grande'); time.sleep(3); foto('11_grande'); toca('Cerrar partitura')
+toca('Enviar', 3); time.sleep(2); foto('12_enviar'); sh('input keyevent 4'); time.sleep(1); toca('Abrir con MuseScore'); time.sleep(1.5); ok(not logs('FATAL'), 'sin MuseScore instalado no se cae')
+toca('Separar punteo y rasgueo', 5); time.sleep(12); foto('13_guitarra'); arriba(); toca('Volver a la lista'); toca('Partituras'); tx = ' '.join(n.get('text', '') for n in nodos()); ok('Himno' in tx and 'Canción de JAT 8D' not in tx, 'filtro Partituras'); foto('14_filtro'); toca('Todas')
+# lo que separa JAT 8D aparece solo aquí
+h2 = hashlib.sha1(f'otra.mp3|{os.path.getsize("/tmp/otra.mp3")}'.encode()).hexdigest()[:12]; adb('pull', '/sdcard/Download/JAT8D/Grabaciones separadas/' + f[0], '/tmp/pk.m4a'); adb('push', '/tmp/pk.m4a', f'/sdcard/Download/JAT8D/Grabaciones separadas/Pistas {h2} - otra.m4a'); escanea(); time.sleep(6)
+ok(' '.join(n.get('text', '') for n in nodos()).count('6 pistas') == 2, 'lo que separó JAT 8D aparece solo'); foto('15_lista'); toca('Canción de JAT 8D'); toca('Preparar guitarra', 6); time.sleep(8); ok(sh('ls /sdcard/Download/ReproductorJAT/Guitarras/').count('Guitarra ') == 2, 'prepara la guitarra para Tablaturas'); arriba(); toca('Volver a la lista')
+toca('Más opciones'); foto('16_menu'); toca('Separar de noche'); time.sleep(1); ok('.Noche' in sh(f'dumpsys jobscheduler {P}'), 'trabajo nocturno programado')
+sh(f'am force-stop {P}'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4); ok(' '.join(n.get('text', '') for n in nodos()).count('6 pistas') == 2, 'al reabrir recuerda todo')
+sh(f'monkey -p {P} --throttle 60 --pct-syskeys 0 --pct-appswitch 0 -s 7 1200', t=300); time.sleep(2)
+log = adb('logcat', '-d'); open('capturas/log.txt', 'w').write('\n'.join(l for l in log.splitlines() if 'SEPJAT' in l or 'AndroidRuntime' in l or 'chromium' in l or P in l)[-60000:])
+ok(f'Process: {P}' not in log and f'ANR in {P}' not in log, '1200 toques al azar: no se cierra'); L.close(); sys.exit(1 if mal else 0)

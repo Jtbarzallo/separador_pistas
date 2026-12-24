@@ -1,0 +1,10 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;background:#fff;font-family:sans-serif}#e{padding:24px;font-size:20px;color:#1F2328}#p{padding:4px 2px 60px}</style></head>
+<body><div id="e">Dibujando la partitura…</div><div id="p"></div><script src="osmd.js"></script><script>
+let o,z=1;
+function zoom(v){z=Math.max(.5,Math.min(2.5,z*v));if(o){o.zoom=z;o.render()}}
+setTimeout(async()=>{const e=document.getElementById('e');try{
+ o=new opensheetmusicdisplay.OpenSheetMusicDisplay('p',{backend:'svg',autoResize:true,drawingParameters:'compacttight',drawTitle:false,drawPartNames:true,drawMeasureNumbers:true});
+ await o.load(JAT.xml());o.zoom=z=.9;o.render();e.remove();JAT.lista(document.querySelectorAll('#p svg').length)
+}catch(x){e.textContent='No pude dibujar esta partitura. Ábrela en MuseScore.';JAT.lista(-1)}},60)
+</script></body></html>

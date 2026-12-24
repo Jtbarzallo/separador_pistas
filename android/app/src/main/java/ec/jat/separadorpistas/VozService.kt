@@ -48,7 +48,7 @@ import java.util.concurrent.LinkedBlockingQueue
  */
 class VozService : Service() {
 
-    data class Pedido(val mid: Long, val clave: String, val titulo: String)
+    data class Pedido(val mid: Long, val clave: String, val titulo: String, val cancion: MainActivity.Cancion? = null)
 
     companion object {
         private const val CANAL = "voz"
@@ -140,7 +140,7 @@ class VozService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         crearCanal()
-        val n = notif("Separando la voz…", -1.0)
+        val n = notif("Separando la canción…", -1.0)
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else startForeground(NOTIF, n)
         if (!vivo) {
@@ -172,7 +172,7 @@ class VozService : Service() {
                 estados.remove(p.clave)
                 avisar(JSONObject().put("clave", p.clave).put("listo", true))
                 if (PunteoRasgueo.esPunteo(p.clave)) aviso("🎼 Punteo y rasgueo listos: ${p.titulo}", "Toca la canción en la app para escucharlos y revisar")
-                else if (esGuitarra(p.clave)) aviso("🎸 Guitarra lista: ${p.titulo}", "Ábrela en el Reproductor JAT → 🎸 Acordes") else aviso("🎤 Voz lista: ${p.titulo}", "Ábrela en el Reproductor JAT → 🎸 Acordes")
+                else aviso("✔ Seis pistas listas: ${p.titulo}", "Toca la canción en la app para oírlas")
             } catch (e: Throwable) {
                 estados.remove(p.clave)
                 if (cancelar == p.clave) continue
@@ -182,7 +182,7 @@ class VozService : Service() {
                     else -> e.message ?: e.javaClass.simpleName
                 }
                 avisar(JSONObject().put("clave", p.clave).put("error", txt))
-                aviso("⚠ No se pudo separar la voz", p.titulo + ": " + txt)
+                aviso("⚠ No se pudo separar", p.titulo + ": " + txt)
             }
         }
         try { wl?.release() } catch (e: Exception) {}
@@ -202,11 +202,13 @@ class VozService : Service() {
             }, { cancelar == p.clave })
             return
         }
-        Separador(this).separar(p, { v, txt ->
+        val c = p.cancion ?: throw Exception("canción")
+        Seis.alAvanzar = { v, txt ->
             estados[p.clave]?.put("p", v)?.put("txt", txt)
             avisar(JSONObject().put("clave", p.clave).put("p", v).put("txt", txt))
             notificar(p.titulo, txt, v)
-        }, { cancelar == p.clave })
+        }
+        try { if (!Seis.separar(this, c, if (Mezcla.sonando) 2 else 4) { cancelar != p.clave } && cancelar != p.clave) throw Exception(Seis.estado.ifEmpty { "ya hay otra separándose" }) } finally { Seis.alAvanzar = null }
     }
 
 
@@ -216,7 +218,7 @@ class VozService : Service() {
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel(CANAL) == null)
-                nm.createNotificationChannel(NotificationChannel(CANAL, "Separar la voz", NotificationManager.IMPORTANCE_LOW))
+                nm.createNotificationChannel(NotificationChannel(CANAL, "Separar canciones", NotificationManager.IMPORTANCE_LOW))
         }
     }
 
@@ -225,7 +227,7 @@ class VozService : Service() {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    private fun notif(txt: String, p: Double, titulo: String = "🎤 Solo voz"): Notification {
+    private fun notif(txt: String, p: Double, titulo: String = "Separador de Pistas"): Notification {
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CANAL) else @Suppress("DEPRECATION") Notification.Builder(this)
         b.setSmallIcon(R.drawable.ic_nota).setContentTitle(titulo).setContentText(txt)
             .setStyle(Notification.BigTextStyle().bigText(txt))
@@ -239,7 +241,7 @@ class VozService : Service() {
         val ahora = System.currentTimeMillis()
         if (ahora - ultNotif < 1500) return
         ultNotif = ahora
-        getSystemService(NotificationManager::class.java).notify(NOTIF, notif(txt, p, "🎤 $titulo"))
+        getSystemService(NotificationManager::class.java).notify(NOTIF, notif(txt, p, titulo))
     }
 
     private fun aviso(t: String, txt: String) {

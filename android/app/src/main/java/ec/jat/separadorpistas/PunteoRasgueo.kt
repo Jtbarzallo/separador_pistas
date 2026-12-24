@@ -151,18 +151,18 @@ class PunteoRasgueo(private val ctx: Context) {
         val tmpP = File(ctx.cacheDir, "pr_p_$base.m4a"); val tmpR = File(ctx.cacheDir, "pr_r_$base.m4a")
         try {
             val mapa = raf.channel.map(FileChannel.MapMode.READ_ONLY, 0, crudo.length()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-            val n = if (sr == MdxVoz.SR) frames else frames * MdxVoz.SR / sr
+            val n = if (sr == Separador.SR) frames else frames * Separador.SR / sr
             fun muestra(k: Long, c: Int): Float {
                 if (k < 0 || k >= n) return 0f
-                if (sr == MdxVoz.SR) return mapa.get((2 * k + c).toInt())
-                val pos = k.toDouble() * sr / MdxVoz.SR
+                if (sr == Separador.SR) return mapa.get((2 * k + c).toInt())
+                val pos = k.toDouble() * sr / Separador.SR
                 val a = pos.toLong().coerceAtMost(frames - 1); val b = (a + 1).coerceAtMost(frames - 1); val f = (pos - a).toFloat()
                 return mapa.get((2 * a + c).toInt()) * (1 - f) + mapa.get((2 * b + c).toInt()) * f
             }
-            val hz = MdxVoz.SR.toFloat() / N
+            val hz = Separador.SR.toFloat() / N
             val k100 = (100 / hz).toInt(); val k430 = (430 / hz).toInt(); val k1500 = (1500 / hz).toInt()
             val nF = (n / H).toInt() + N / H / 2 + 1   // cubre hasta el final con ventanas completas
-            val seg = H.toDouble() / MdxVoz.SR      // segundos por ventana
+            val seg = H.toDouble() / Separador.SR      // segundos por ventana
             val reL = FloatArray(N); val imL = FloatArray(N); val reR = FloatArray(N); val imR = FloatArray(N)
             val mag = FloatArray(B)
             fun cargar(j: Int) {

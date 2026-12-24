@@ -18,7 +18,9 @@ android {
         versionCode = numero
         versionName = "1.0.$numero"
         // el separador trae su motor (ONNX Runtime): solo celulares de 64 bits (como el Redmi Note 11)
-        ndk { abiFilters += listOf("arm64-v8a") }
+        val abi = (project.findProperty("abi") as String?) ?: "arm64-v8a"      // x86_64 solo para el Android simulado de las pruebas
+        ndk { abiFilters += abi }
+        buildConfigField("boolean", "PRUEBA", (abi != "arm64-v8a").toString())
     }
 
     // misma llave que el Reproductor JAT: las actualizaciones se instalan encima
@@ -34,11 +36,15 @@ android {
 
     buildTypes {
         getByName("release") {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("jat")
         }
         getByName("debug") { signingConfig = signingConfigs.getByName("jat") }
     }
+
+    buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -53,7 +59,5 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core:1.13.1")
-    implementation("androidx.work:work-runtime:2.9.1")       // 📶 voces con WiFi en segundo plano
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")   // motor de los modelos
 }

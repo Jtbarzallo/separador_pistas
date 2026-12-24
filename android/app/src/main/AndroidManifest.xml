@@ -14,10 +14,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- para abrir el Reproductor JAT -->
+    <!-- para abrir JAT 8D y Tablaturas JAT -->
     <queries>
-        <package android:name="ec.jat.reproductor" />
+        <package android:name="ec.jat.ocho" />
+        <package android:name="ec.jat.tablaturas" />
     </queries>
 
     <application
@@ -31,7 +34,8 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustResize">
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustNothing">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -42,10 +46,7 @@
             android:name=".VozService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
-        <!-- 📶 voces con WiFi (WorkManager en primer plano) -->
-        <service
-            android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync"
-            tools:node="merge" />
+        <!-- 🌙 separar de noche -->
+        <service android:name=".Noche" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>
