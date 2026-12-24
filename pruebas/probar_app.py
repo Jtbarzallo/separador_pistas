@@ -39,6 +39,7 @@ arriba = lambda: [sh('input swipe 540 700 540 1900 200') for _ in range(5)]
 for _ in range(40):
     if 'listo' in sh('touch /sdcard/Download/x && rm /sdcard/Download/x && echo listo'): break
     time.sleep(2)
+sh('settings put global hide_error_dialogs 1')      # que un tropiezo del simulador no tape la app
 time.sleep(8); sh('mkdir -p /sdcard/Music "/sdcard/Music/WhatsApp Audio" "/sdcard/Download/JAT8D/Grabaciones separadas"')
 sp.run('ffmpeg -v error -y -i pruebas/alegria.mp3 -t 20 -metadata title="Canción de JAT 8D" -metadata artist="Prueba" -b:a 96k /tmp/otra.mp3', shell=True, check=True)
 adb('push', 'pruebas/alegria.mp3', '/sdcard/Music/alegria.mp3'); adb('push', '/tmp/otra.mp3', '/sdcard/Music/otra.mp3'); adb('push', '/tmp/otra.mp3', '/sdcard/Music/WhatsApp Audio/AUD-20261201-WA0001.mp3')
