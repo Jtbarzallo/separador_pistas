@@ -159,11 +159,14 @@ public final class Notas {
     private static double[] regular(double paso, double total) { double[] r = new double[(int) (total / paso) + 3]; for (int i = 0; i < r.length; i++) r[i] = i * paso; return r; }
     public static double velocidad(double[] b) { double[] d = new double[b.length - 1]; for (int i = 0; i < d.length; i++) d[i] = b[i + 1] - b[i]; Arrays.sort(d); return 60 / d[d.length / 2]; }
 
-    /** En cuál de los cuatro golpes empieza el compás: donde el bajo empieza más notas largas. */
-    public static int primero(List<Nota> bajo, double[] b) {
-        double[] p = new double[4]; int ant = -1;
-        for (Nota n : bajo) { double q = lugar(n.ini, b); long k = Math.round(q); if (Math.abs(q - k) < 0.2) p[(int) (k % 4)] += Math.min(1.5, n.fin - n.ini) * (n.midi != ant ? 1.6 : 1); ant = n.midi; }
-        int m = 0; for (int i = 1; i < 4; i++) if (p[i] > p[m] * 1.08) m = i; return m;
+    /** El golpe donde empieza el primer compás: donde el bajo cambia de nota y se queda, y donde suele entrar por primera vez. Puede ser negativo si la canción empieza antes. */
+    public static int primero(List<Nota> bajo, List<Nota> voz, double[] b) {
+        double[] p = new double[4]; int ant = -1; double suma = 0;
+        for (Nota n : bajo) { double q = lugar(n.ini, b); long k = Math.round(q); if (Math.abs(q - k) < 0.2) { double v = Math.min(1.5, n.fin - n.ini) * (n.midi != ant ? 1.6 : 1); p[(int) (k % 4)] += v; suma += v; } ant = n.midi; }
+        if (!bajo.isEmpty()) p[(int) (Math.round(lugar(bajo.get(0).ini, b)) % 4)] += suma * 0.06;
+        int m = 0; for (int i = 1; i < 4; i++) if (p[i] > p[m] * 1.0001) m = i;
+        double ini = 1e9; if (!bajo.isEmpty()) ini = lugar(bajo.get(0).ini, b); if (!voz.isEmpty()) ini = Math.min(ini, lugar(voz.get(0).ini, b));
+        return ini < m - 0.15 ? m - 4 : m;                                       // lo que entra antes va en un compás de anticipo, no se pierde
     }
     private static double lugar(double t, double[] b) {
         int i = Arrays.binarySearch(b, t); if (i >= 0) return i; i = Math.max(0, Math.min(b.length - 2, -i - 2)); return i + (t - b[i]) / (b[i + 1] - b[i]);

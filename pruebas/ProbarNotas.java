@@ -6,7 +6,7 @@ public class ProbarNotas {
     public static void main(String[] a) throws Exception {
         long t = System.nanoTime(); float[] v = Notas.mitad(leer(a[0])), b = Notas.mitad(Notas.mitad(Notas.mitad(leer(a[1])))), d = Notas.mitad(leer(a[2]));
         double[] p = Notas.pulso(d); List<Notas.Nota> nv = Notas.escuchar(v, 22050, 75, 1000, .09), nb = Notas.escuchar(b, 5512, 30, 400, .08);
-        int i = Notas.primero(nb, p); double bpm = Notas.velocidad(p);
+        int i = Notas.primero(nb, nv, p); double bpm = Notas.velocidad(p);
         List<Notas.Figura> fv = Notas.escribir(nv, p, i, true), fb = Notas.escribir(nb, p, i, false);
         String x = Notas.xml(a[4], bpm, List.of(new Notas.Parte("Voz", false, fv), new Notas.Parte("Bajo", true, fb)));
         Files.write(Path.of(a[3]), Notas.mxl(x));

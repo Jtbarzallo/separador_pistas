@@ -7,6 +7,24 @@ Cada cambio, de lo más nuevo a lo más antiguo. Antes de cada cambio se revisa 
 
 ---
 
+## 24 dic 2026 — 🤖 Seis pistas con Demucs, canciones, pistas y partituras en un solo lugar
+**Pedido de Jorge:** cambiar la separación de voz y guitarra por la de todas las pistas (Demucs), y poder ver las canciones, sus pistas y sus archivos XML.
+
+**Lluvia de ideas → elegido:** guardar en el mismo formato y carpeta de JAT 8D (una sola separación sirve para las dos apps); seguir sacando la guitarra para Tablaturas JAT; escribir la partitura en el celular (Notas.java) con el pulso de la batería; ver la partitura dentro de la app sin internet (OpenSheetMusicDisplay, licencia BSD).
+**Quitado:** el modelo aparte de voz (MDX, 67 MB) y "Voces con WiFi": ya no hacen falta. Las voces y guitarras que ya existían NO se borran.
+
+**Checklist**
+- [x] Seis.kt: motor de JAT 8D; sigue donde quedó si se detiene; usa el modelo de guitarra que ya estaba bajado
+- [x] Pantallas: lista (Todas · Separadas · Partituras) y canción (tocar, Solo, Callar, partituras, guitarra)
+- [x] Partitura de voz y bajo en .mxl; agregar XML propios; ver, abrir en MuseScore y enviar
+- [x] Pruebas con respuesta conocida (música libre): bajo 120 de 120 notas; voz 104 de 116; ritmo del bajo exacto
+- [x] Prueba completa en Android simulado, en cada compilación (pruebas/probar_app.py)
+- [ ] Falta: probar en el Redmi con canciones reales. Con una canción real el pulso y el bajo salieron bien; el ritmo de la voz es aproximado
+
+**Respaldo:** pistas en Descargas/JAT8D/Grabaciones separadas, guitarra en Descargas/ReproductorJAT/Guitarras, partituras en Descargas/SeparadorJAT/Partituras.
+
+---
+
 ## 6 dic 2026 — 🎼 Punteo / Rasgueo
 **Pedido de Jorge:** en "No te vayas nunca" (José Luis Perales) la guitarra separada tiene dos guitarras: una puntea y otra rasguea. Separándolas a mano (en el chat) se vio que el punteo va agudo (Si4–Re6) y el rasgueo grave (Mi3–La3): cuando entra el punteo, los agudos se duplican frente a los graves. Jorge dijo que hacerlo a mano con cada canción es molesto y eligió de la lluvia de ideas: 1 (automático), 2 (enseñar un ejemplo), 3 (revisar lados primero) y 10 (botón "aquí falló").
 

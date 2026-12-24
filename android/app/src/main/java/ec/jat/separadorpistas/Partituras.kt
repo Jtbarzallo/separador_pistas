@@ -47,7 +47,7 @@ object Partituras {
         val nv = Notas.escuchar(voz, 22050, 75.0, 1000.0, .09)
         if (nb.size + nv.size < 8) throw Exception("Casi no encontré notas de voz ni de bajo en esta canción.")
         decir("Escribiendo la partitura…")
-        val i = Notas.primero(nb, pulso); val partes = ArrayList<Notas.Parte>()
+        val i = Notas.primero(nb, nv, pulso); val partes = ArrayList<Notas.Parte>()
         if (nv.size >= 4) partes.add(Notas.Parte("Voz", false, Notas.escribir(nv, pulso, i, true)))
         if (nb.size >= 4) partes.add(Notas.Parte("Bajo", true, Notas.escribir(nb, pulso, i, false)))
         val n = leer(ctx).count { it.huella == s.huella }
