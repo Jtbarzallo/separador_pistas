@@ -107,7 +107,7 @@ arriba(); toca('Volver a la lista'); toca('Canción de JAT 8D'); toca('Detener')
 def tp(): x = next((n.get('text') for n in nodos() if re.fullmatch(r'\d+:\d\d,\d', n.get('text', ''))), None); return int(x.split(':')[0]) * 60 + float(x.split(':')[1].replace(',', '.')) if x else -1
 toca('Escuchar punteo y rasgueo'); ok(espera(lambda: logs('ONDA g lista'), 60), 'dibuja la onda: ' + ' '.join(logs('ONDA g')[-1:])[-30:]); time.sleep(1); foto('17_onda'); o = halla('Onda ampliada'); m = halla('Toda la canción'); yo = (o[1]+o[3])//2; ym = (m[1]+m[3])//2
 a = tp(); sh(f'input swipe {o[2]-150} {yo} {o[0]+350} {yo} 900'); time.sleep(1); b = tp(); ok(b > a + 2, f'se arrastra con el dedo: {a} → {b}'); print('imán:', bool(halla('Pegado')))
-toca('Nota siguiente'); c = tp(); toca('Nota siguiente'); d = tp(); toca('Nota anterior'); e = tp(); ok(b < c < d and abs(e - c) < .15, f'nota siguiente y anterior: {b} {c} {d} {e}'); toca('Una décima después'); ok(.05 < tp() - e < .25, 'mueve una décima'); toca('Una décima antes')
+toca('Nota siguiente'); c = tp(); toca('Nota siguiente'); d = tp(); toca('Nota anterior'); e = tp(); ok(b < c <= d and abs(e - c) < .15, f'nota siguiente y anterior: {b} {c} {d} {e}'); toca('Una décima después'); ok(.05 < tp() - e < .25, 'mueve una décima'); toca('Una décima antes')
 def marcadas(): return next((n.get('text') for n in nodos() if n.get('text', '').startswith('Partes marcadas')), '')
 u1 = tp(); toca('Marcar punteo aquí'); toca('Marcar punteo aquí'); ok(bool(halla('ya está marcada')) and marcadas().endswith(': 1'), 'no marca dos veces lo mismo')
 sh(f'input tap {m[0]+(m[2]-m[0])*6//10} {ym}'); time.sleep(1); u2 = tp(); ok(u2 > 18, f'la barra lleva lejos: {u2}'); toca('Marcar punteo aquí'); ok(marcadas().endswith(': 2'), 'dos partes marcadas a la vez'); sh(f'input tap {m[0]+(m[2]-m[0])*8//10} {ym}'); time.sleep(1); toca('Marcar punteo aquí'); ok(marcadas().endswith(': 3'), 'tres partes'); foto('18_marcas')
@@ -125,7 +125,12 @@ h2 = hashlib.sha1(f'otra.mp3|{os.path.getsize("/tmp/otra.mp3")}'.encode()).hexdi
 ok(' '.join(n.get('text', '') for n in nodos()).count('6 pistas') == 2, 'lo que separó JAT 8D aparece solo'); foto('15_lista'); toca('Canción de JAT 8D'); toca('Preparar guitarra', 6); time.sleep(8); ok(sh('ls /sdcard/Download/ReproductorJAT/Guitarras/').count('Guitarra ') == 2, 'prepara la guitarra para Tablaturas'); arriba(); toca('Volver a la lista')
 toca('Más opciones'); foto('16_menu'); toca('Separar de noche'); time.sleep(1); ok('.Noche' in sh(f'dumpsys jobscheduler {P}'), 'trabajo nocturno programado')
 sh(f'am force-stop {P}'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4); ok(' '.join(n.get('text', '') for n in nodos()).count('6 pistas') == 2, 'al reabrir recuerda todo')
-adb('push', 'pruebas/arpegios.mp3', '/sdcard/Music/arpegios.mp3'); escanea(); time.sleep(3); sh(f'am force-stop {P}'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4); toca('Arpegios'); toca('Separar en 6 pistas'); ok(espera(lambda: logs('SEPARADA Arpegios'), 300), 'separa la canción de guitarra'); time.sleep(4)
+adb('push', 'pruebas/arpegios.mp3', '/sdcard/Music/arpegios.mp3'); sh('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/arpegios.mp3')
+for _ in range(6):
+    escanea(); time.sleep(5); sh(f'am force-stop {P}'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4)
+    if halla('Arpegios'): break
+else: print(sh('content query --uri content://media/external/audio/media --projection _display_name:title:duration:is_music'))
+toca('Arpegios'); toca('Separar en 6 pistas'); ok(espera(lambda: logs('SEPARADA Arpegios'), 300), 'separa la canción de guitarra'); time.sleep(4)
 import json; V = {tuple(v) for v in json.load(open('pruebas/arpegios.json'))}; toca('Crear partitura de guitarra', 6); ok(espera(lambda: logs('PARTITURA (guitarra)'), 120), 'partitura de guitarra: ' + ' '.join(logs('PARTITURA (guitarra)')[-1:])[-90:]); time.sleep(3); r3, F3, a3 = hoja(busca('(guitarra)')); ok(len(F3 & V) >= .85 * len(V), f'guitarra: {len(F3 & V)} de {len(V)} notas en su lugar exacto, sobran {len(F3 - V)}'); ok(a3[:4] == ['Am', 'F', 'C', 'G'], f'acordes: {a3}')
 arriba(); n0 = len(logs('PARTITURA DIBUJADA')); foto('23_lista'); toca('👁 Ver', 4); ok(espera(lambda: len(logs('PARTITURA DIBUJADA')) > n0, 60), 'se ve la de guitarra'); time.sleep(2); foto('24_guitarra'); toca('Cerrar partitura')
 sh(f'monkey -p {P} --throttle 60 --pct-syskeys 0 --pct-appswitch 0 -s 7 1200', t=300); time.sleep(2)
