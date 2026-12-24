@@ -17,8 +17,8 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.10.2" }
-      - name: Probar que el motor de notas compila
-        run: javac -d /tmp/n android/app/src/main/java/ec/jat/separadorpistas/Notas.java pruebas/ProbarNotas.java
+      - name: Probar el motor de notas y el imán
+        run: javac -d /tmp/n android/app/src/main/java/ec/jat/separadorpistas/Notas.java pruebas/ProbarNotas.java && javac -d /tmp/n android/app/src/main/java/ec/jat/separadorpistas/Golpes.java pruebas/ProbarGolpes.java && java -cp /tmp/n ProbarGolpes
       - name: Compilar
         run: |
           set -o pipefail; mkdir -p capturas; cd android

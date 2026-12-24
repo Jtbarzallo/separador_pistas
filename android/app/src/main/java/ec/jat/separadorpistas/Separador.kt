@@ -44,8 +44,8 @@ class Separador(private val ctx: Context) {
     companion object { const val SR = 44100 }
     var cancelado: () -> Boolean = { false }
 
-    /** Pasa la canción a muestras estéreo (float) en un archivo temporal. Devuelve (cuadros, muestras por segundo). */
-    fun decodificar(uri: Uri, salida: File): Pair<Long, Int> {
+    /** Pasa la canción a muestras estéreo (float, o enteros de 16 bits si corto) en un archivo temporal. Devuelve (cuadros, muestras por segundo). */
+    fun decodificar(uri: Uri, salida: File, corto: Boolean = false): Pair<Long, Int> {
         val ex = MediaExtractor()
         ex.setDataSource(ctx, uri, null)
         var pista = -1
@@ -94,7 +94,7 @@ class Separador(private val ctx: Context) {
                             l = buf.getShort() / 32768f; r = if (ch > 1) buf.getShort() / 32768f else l
                             for (c in 2 until ch) buf.getShort()
                         }
-                        bb.putFloat(l); bb.putFloat(r)
+                        if (corto) { bb.putShort((l * 32767f).toInt().coerceIn(-32768, 32767).toShort()); bb.putShort((r * 32767f).toInt().coerceIn(-32768, 32767).toShort()) } else { bb.putFloat(l); bb.putFloat(r) }
                         if (!bb.hasRemaining()) { out.write(bb.array(), 0, bb.position()); bb.clear() }
                     }
                     frames += n

@@ -7,6 +7,21 @@ Cada cambio, de lo más nuevo a lo más antiguo. Antes de cada cambio se revisa 
 
 ---
 
+## 24 dic 2026 (3) — 🌊 Onda con lupa y varias partes marcadas
+**Pedido de Jorge:** poner la canción exactamente donde empieza el punteo era difícil con la barra y los saltos de 5 s; y al marcar otra parte se borraba la primera. Probó dos muestras y aprobó la segunda.
+
+**Lluvia de ideas → elegido:** arrastrar la onda bajo una línea fija; suena al arrastrar; imán al inicio de la nota; nota anterior/siguiente; ±0,1 s; repetir 4 s; barra con toda la canción; todas las marcas que quiera, cada una con su duración.
+
+**Checklist**
+- [x] Golpes.java: inicio de cada nota. Con respuesta conocida: 92 a 98 % de las notas del punteo, error de 2 a 3 ms
+- [x] Onda.kt: onda, barra de toda la canción y Tocador (posición exacta; reemplaza MediaPlayer)
+- [x] Aprende de todas las partes juntas. Medido con 10 guitarras inventadas: tramos de punteo bien encontrados 11 % sin marcas, 42 % con una de 4 s (como antes), 72 % con tres, 84 % con todas. La limpieza del sonido sube poco (de 0,4 a 1,7 dB con tres): falta mejorarla
+- [x] "Aquí falló" también marca partes con duración. Las marcas de antes se siguen leyendo
+- [x] Respaldo: las marcas se guardan dentro de los .m4a de punteo y rasgueo al cerrar, sin esperar a separar otra vez
+- [ ] Falta: probar en el Redmi con "No Te Vayas Nunca"
+
+---
+
 ## 24 dic 2026 (2) — 🎧 Varias pistas a la vez y punteo/rasgueo sin esperar
 **Reporte de Jorge (Redmi, "No Te Vayas Nunca"):** "Punteo y rasgueo" llevaba más de una hora en 0 %. Pidió poder oír dos o más pistas a la vez.
 

@@ -70,6 +70,35 @@ class PunteoRasgueo(private val ctx: Context) {
             prefs(ctx).edit().putString(base, a.toString()).apply()
         }
 
+        /** Marcas de Jorge: partes donde se oye claro el punteo ("") y partes que fallaron, en orden. Entiende las marcas de antes (una sola). */
+        fun marcas(a: JSONObject): List<Marca> {
+            val l = ArrayList<Marca>()
+            a.optDouble("ejemplo", -1.0).let { if (it >= 0) l.add(Marca(it, 4.0, "")) }
+            a.optJSONArray("ejemplos")?.let { for (i in 0 until it.length()) it.optJSONArray(i)?.let { e -> l.add(Marca(e.optDouble(0), e.optDouble(1, 4.0), "")) } }
+            a.optJSONArray("fallos")?.let { for (i in 0 until it.length()) it.optJSONObject(i)?.let { e -> val t = e.optDouble("t"); if (e.has("l")) l.add(Marca(t, e.optDouble("l"), e.optString("tipo"))) else l.add(Marca(maxOf(0.0, t - 1.5), 3.0, e.optString("tipo"))) } }
+            return l.sortedBy { it.t }
+        }
+        fun ponerMarcas(a: JSONObject, l: List<Marca>) {
+            a.put("ejemplo", -1.0)
+            a.put("ejemplos", JSONArray().apply { l.filter { it.tipo.isEmpty() }.forEach { put(JSONArray().put(it.t).put(it.l)) } })
+            a.put("fallos", JSONArray().apply { l.filter { it.tipo.isNotEmpty() }.forEach { put(JSONObject().put("t", it.t).put("l", it.l).put("tipo", it.tipo)) } })
+        }
+
+        /** Respaldo: cambia los ajustes que van al final de las pistas ya guardadas, sin esperar a separar otra vez. */
+        fun respaldar(ctx: Context, base: String, a: JSONObject) {
+            val datos = (MARCA + a.toString()).toByteArray(Charsets.UTF_8)
+            for (k in listOf("r$base", "p$base")) try {
+                val u = VozService.buscar(ctx, k) ?: continue
+                ctx.contentResolver.openFileDescriptor(u, "rw")?.use { pfd ->
+                    val r = java.io.FileInputStream(pfd.fileDescriptor).channel; val tam = r.size(); val lee = minOf(tam, 200_000L).toInt()
+                    val b = ByteBuffer.allocate(lee); r.position(tam - lee); while (b.hasRemaining() && r.read(b) > 0) {}
+                    val i = String(b.array(), Charsets.ISO_8859_1).lastIndexOf("free$MARCA"); if (i < 4) return@use
+                    val w = FileOutputStream(pfd.fileDescriptor).channel; w.truncate(tam - lee + i - 4); w.position(tam - lee + i - 4)
+                    w.write(ByteBuffer.allocate(8 + datos.size).order(ByteOrder.BIG_ENDIAN).putInt(8 + datos.size).put("free".toByteArray(Charsets.US_ASCII)).put(datos).also { it.flip() })
+                }
+            } catch (e: Exception) { android.util.Log.w("SEPJAT", "Respaldo de marcas", e) }
+        }
+
         /** Lee los ajustes escondidos en la caja "free" del .m4a. */
         fun leerDeArchivo(ctx: Context, u: Uri): JSONObject? = try {
             ctx.contentResolver.openInputStream(u)?.use { s ->
@@ -138,8 +167,7 @@ class PunteoRasgueo(private val ctx: Context) {
         val base = p.clave.substring(1)
         val uriG = VozService.buscar(ctx, "g$base") ?: throw Exception("Primero separa la guitarra de esta canción.")
         val aj = ajustes(ctx, base)
-        val ejemplo = aj.optDouble("ejemplo", -1.0)
-        val fallos = aj.optJSONArray("fallos") ?: JSONArray()
+        val marcas = marcas(aj); val ejemplos = marcas.filter { it.tipo.isEmpty() }
 
         paso(0.01, "Leyendo la guitarra…")
         val crudo = File(ctx.cacheDir, "pr_crudo_$base.f32")
@@ -180,8 +208,8 @@ class PunteoRasgueo(private val ctx: Context) {
             val nM = (nF + salto - 1) / salto
             val muestras = FloatArray(nM * B)            // espectros de muestra para aprender el rasgueo
             val ejSum = DoubleArray(B); var ejCuenta = 0
-            val ejIni = if (ejemplo >= 0) (ejemplo / seg).toInt() else -1
-            val ejFin = if (ejemplo >= 0) ((ejemplo + 4) / seg).toInt() else -1
+            val enEj = BooleanArray(nF)
+            for (e in ejemplos) for (j in (e.t / seg).toInt() until minOf(nF, ((e.t + e.l) / seg).toInt())) enEj[j] = true
             for (j in 0 until nF) {
                 cargar(j)
                 var lo = 0.0; var hi = 0.0; var loL = 0.0; var hiL = 0.0; var loR = 0.0; var hiR = 0.0
@@ -195,7 +223,7 @@ class PunteoRasgueo(private val ctx: Context) {
                 razon[j] = (hi / (lo + 1e-6)).toFloat()
                 razL[j] = (hiL / (loL + 1e-6)).toFloat(); razR[j] = (hiR / (loR + 1e-6)).toFloat()
                 if (j % salto == 0) { val o = (j / salto) * B; val gg = (lo + 1e-6).toFloat(); for (k in 0 until B) muestras[o + k] = mag[k] / gg }
-                if (j in ejIni until ejFin) { val gg = lo + 1e-6; for (k in 0 until B) ejSum[k] += mag[k] / gg; ejCuenta++ }
+                if (enEj[j]) { val gg = lo + 1e-6; for (k in 0 until B) ejSum[k] += mag[k] / gg; ejCuenta++ }
                 if (j % 400 == 0) paso(0.05 + 0.40 * j / nF, "Buscando dónde está el punteo: ${100 * j / nF} %")
             }
 
@@ -205,18 +233,19 @@ class PunteoRasgueo(private val ctx: Context) {
             var umbral = maxOf(0.6f, mediana * 1.8f)
             var notaEj = ""
             if (ejCuenta > 20) {
-                var m = 0.0; for (j in ejIni until minOf(ejFin, nF)) m += rs[j]; m /= (minOf(ejFin, nF) - ejIni)
-                if (m > mediana * 1.25) { umbral = (mediana + 0.5 * (m - mediana)).toFloat(); notaEj = "aprendido del ejemplo" }
+                // cada parte cuenta por separado: el umbral se ajusta a la más suave, para no perder los punteos suaves
+                val medias = ejemplos.mapNotNull { e -> val a = (e.t / seg).toInt(); val b = minOf(nF, ((e.t + e.l) / seg).toInt()); if (b - a < 5) null else { var x = 0.0; for (j in a until b) x += rs[j]; x / (b - a) } }
+                if (medias.any { it > mediana * 1.25 }) { umbral = (mediana + 0.5 * (medias.minOf { maxOf(it, mediana * 1.25) } - mediana)).toFloat(); notaEj = if (medias.size == 1) "aprendido de 1 parte" else "aprendido de ${medias.size} partes" }
                 else notaEj = "el ejemplo no se distingue del rasgueo; usé lo automático"
             }
             val hay = BooleanArray(nF) { rs[it] > umbral }
             var puerta = mayoria(hay, 81)
+            for (j in 0 until nF) if (enEj[j]) puerta[j] = true          // lo que marcó Jorge ES punteo
             // fallos que marcó Jorge: falta punteo / aquí no hay punteo
             val fuerza = FloatArray(nF) { 1.3f }
-            for (i in 0 until fallos.length()) {
-                val f = fallos.optJSONObject(i) ?: continue
-                val a = maxOf(0, ((f.optDouble("t") - 1.5) / seg).toInt()); val b = minOf(nF, ((f.optDouble("t") + 1.5) / seg).toInt())
-                when (f.optString("tipo")) {
+            for (f in marcas) {
+                val a = maxOf(0, (f.t / seg).toInt()); val b = minOf(nF, ((f.t + f.l) / seg).toInt())
+                when (f.tipo) {
                     "falta" -> for (j in a until b) puerta[j] = true
                     "nohay" -> for (j in a until b) puerta[j] = false
                     "rasgueo" -> for (j in a until b) fuerza[j] = 2.2f
@@ -330,7 +359,7 @@ class PunteoRasgueo(private val ctx: Context) {
             }
             aj.put("metodo", if (porLados) "lados" else "mezcla").put("umbral", umbral.toDouble()).put("corte", corte.toDouble())
                 .put("nota", notaEj).put("tramos", tramos).put("fecha", System.currentTimeMillis())
-            guardarAjustes(ctx, base, aj)
+            guardarAjustes(ctx, base, aj); android.util.Log.i("SEPJAT", "PUNTEO en ${tramos.length()} tramos · $notaEj")
             paso(0.86, "Guardando el punteo…")
             codificar(salP, tmpP, minOf(4f, 0.95f / picoP), aj)
             paso(0.93, "Guardando el rasgueo…")
