@@ -71,8 +71,8 @@ import difflib
 M = [64,64,65,67,67,65,64,62,60,60,62,64,64,62,62,64,64,65,67,67,65,64,62,60,60,62,64,62,60,60]*2; B = [36,43,36,40,43,38,43,35,36,43,36,40,43,43,38,43]*4
 for nom, a, v in (('voz', ns[0], M), ('bajo', ns[-1], B)): k = sum(m.size for m in difflib.SequenceMatcher(None, a, v, False).get_matching_blocks()); ok(k >= .9 * len(v), f'{nom}: {k} de {len(v)} notas correctas en el celular')
 open('capturas/alegria.mxl', 'wb').write(open('/tmp/p.mxl', 'rb').read())
-foto('9_partituras'); toca('Ver', 3); ok(espera(lambda: logs('PARTITURA DIBUJADA'), 60) and 'DIBUJADA: -1' not in logs('PARTITURA DIBUJADA')[-1], 'se ve la partitura'); time.sleep(2); foto('10_ver'); toca('Más grande'); time.sleep(3); foto('11_grande'); toca('Cerrar partitura')
-toca('Enviar', 3); time.sleep(2); foto('12_enviar'); sh('input keyevent 4'); time.sleep(1); toca('Abrir con MuseScore'); time.sleep(1.5); ok(not logs('FATAL'), 'sin MuseScore instalado no se cae')
+foto('9_partituras'); toca('👁 Ver', 3); ok(espera(lambda: logs('PARTITURA DIBUJADA'), 60) and 'DIBUJADA: -1' not in logs('PARTITURA DIBUJADA')[-1], 'se ve la partitura'); time.sleep(2); foto('10_ver'); toca('Más grande'); time.sleep(3); foto('11_grande'); toca('Cerrar partitura')
+toca('Enviar', 4); time.sleep(2); foto('12_enviar'); sh('input keyevent 4'); time.sleep(1); toca('Abrir con MuseScore'); time.sleep(1.5); ok(not logs('FATAL'), 'sin MuseScore instalado no se cae')
 toca('Separar punteo y rasgueo', 5); time.sleep(12); foto('13_guitarra'); arriba(); toca('Volver a la lista'); toca('Partituras'); tx = ' '.join(n.get('text', '') for n in nodos()); ok('Himno' in tx and 'Canción de JAT 8D' not in tx, 'filtro Partituras'); foto('14_filtro'); toca('Todas')
 # lo que separa JAT 8D aparece solo aquí
 h2 = hashlib.sha1(f'otra.mp3|{os.path.getsize("/tmp/otra.mp3")}'.encode()).hexdigest()[:12]; adb('pull', '/sdcard/Download/JAT8D/Grabaciones separadas/' + f[0], '/tmp/pk.m4a'); adb('push', '/tmp/pk.m4a', f'/sdcard/Download/JAT8D/Grabaciones separadas/Pistas {h2} - otra.m4a'); escanea(); time.sleep(6)

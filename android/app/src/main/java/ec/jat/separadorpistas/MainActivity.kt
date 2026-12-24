@@ -177,7 +177,7 @@ class MainActivity : Activity() {
         c.mas(fila(*filtros.toTypedArray()), 8)
         txtResumen = texto("", 16f, GRIS).apply { setPadding(0, dp(8), 0, dp(6)) }; c.addView(txtResumen)
         adaptador = Adaptador()
-        c.addView(ListView(this).apply { adapter = adaptador; dividerHeight = dp(8); divider = null; isFastScrollEnabled = true; clipToPadding = false; setPadding(0, 0, 0, dp(16)); addFooterView(firma(), null, false); setOnItemClickListener { _, _, i, _ -> vistas.getOrNull(i)?.let { abrir(it) } } }, LinearLayout.LayoutParams(-1, 0, 1f))
+        c.addView(ListView(this).apply { adapter = adaptador; divider = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT); dividerHeight = dp(10); isFastScrollEnabled = true; clipToPadding = false; setPadding(0, 0, 0, dp(16)); addFooterView(firma(), null, false); setOnItemClickListener { _, _, i, _ -> vistas.getOrNull(i)?.let { abrir(it) } } }, LinearLayout.LayoutParams(-1, 0, 1f))
         return c
     }
 
@@ -206,7 +206,7 @@ class MainActivity : Activity() {
         val con = hojas.map { it.huella }.toSet()
         vistas = todas.filter { (filtro == 0 || filtro == 1 && it.huella in hechas || filtro == 2 && it.huella in con) && (t.isEmpty() || llano(it.titulo).contains(t) || llano(it.artista).contains(t)) }
         val n = todas.count { it.huella in hechas }
-        txtResumen.text = if (vistas.isEmpty() && todas.isNotEmpty()) (if (t.isNotEmpty()) "No encontré esa canción." else if (filtro == 1) "Todavía no hay canciones separadas. Toca una para empezar." else "Todavía no hay partituras. Abre una canción separada y toca 🎼.") else "${todas.size} canciones · $n separadas"
+        txtResumen.text = if (vistas.isEmpty() && todas.isNotEmpty()) (if (t.isNotEmpty()) "No encontré esa canción." else if (filtro == 1) "Todavía no hay canciones separadas. Toca una para empezar." else "Todavía no hay partituras. Abre una canción separada y toca 🎼.") else "${todas.size} canciones · $n ${if (n == 1) "separada" else "separadas"}"
         adaptador.notifyDataSetChanged()
     }
 
