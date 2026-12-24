@@ -90,6 +90,9 @@ def hoja(z):
                 if e.find('pitch') is not None and 'stop' not in [k.get('type') for k in e.findall('tie')]: F.add((c * 16 + u, 12 * (int(e.findtext('pitch/octave')) + 1) + d0[e.findtext('pitch/step')] + int(e.findtext('pitch/alter', '0'))))
         assert t == 16, f'compás {c + 1} no cuadra: {t}'
     return r, F, ac
+def fin(e, t, v, x):
+    foto('falla'); open('capturas/log.txt', 'w').write(''.join(__import__('traceback').format_exception(e, t, v)) + '\n'.join(adb('logcat', '-d', '-s', 'SEPJAT', 'AndroidRuntime').splitlines()[-60:]))
+sys.excepthook = lambda e, t, v: fin(e, t, v, 0)
 def busca(q): return next((l for l in sh('ls /sdcard/Download/SeparadorJAT/Partituras/').splitlines() if q in l), '')
 arriba(); toca('Crear partitura de piano', 6); ok(espera(lambda: logs('PARTITURA (piano)'), 120), 'partitura de piano: ' + ' '.join(logs('PARTITURA (piano)')[-1:])[-90:]); time.sleep(3); r2, F2, a2 = hoja(busca('(piano)')); ok(r2.findtext('.//staves') == '2' and len(F2) > 60 and set(a2) <= {'C', 'G', 'Em', 'Am', 'F', 'Dm'} and 'G' in a2, f'dos pentagramas, {len(F2)} notas, acordes {a2[:8]}')
 arriba(); n0 = len(logs('PARTITURA DIBUJADA')); b_ = [n for n in nodos() if n.get('text') == '👁 Ver']
