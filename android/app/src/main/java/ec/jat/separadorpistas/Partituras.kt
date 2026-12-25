@@ -97,7 +97,7 @@ object Partituras {
                     for ((n, d) in listOf(nota to a, golpe to b)) { (o.get(n).get() as OnnxTensor).floatBuffer.get(y); for (i in d.indices) System.arraycopy(y, i * Varias.TECLAS, d[i], 0, Varias.TECLAS) } } }
             }, { p -> val v = (p * 10).toInt() * 10; if (v != ult) { ult = v; decir("Escuchando $que: $v %") } })
         }
-        val l = if (guitarra) Varias.guitarra(r) else Varias.piano(r)
+        val l = Varias.limpiar(if (guitarra) Varias.guitarra(r) else Varias.piano(r), g)
         if (l.size < 12) throw Exception("Casi no encontré $que en esta canción.")
         decir("Escribiendo la partitura…")
         val i = Notas.primero(nb, l, pulso); val ac = Notas.acordes(l, nb, pulso, i)
