@@ -29,6 +29,8 @@ Acordes: 189 de 200 medios compases contando cada canción una vez. Pulso exacto
 - [x] Varias.java (arma las notas) y Notas.java (acordes, dos pentagramas, nombres de acordes)
 - [x] Botones: Guitarra, Piano, Voz y bajo
 - [x] Pruebas en el Android simulado con respuesta conocida
+- [x] Arreglado en la pantalla de punteo (venía de la 1.0.11): al marcar después de mover con ±0,1 s, la línea volvía al sitio anterior y la marca quedaba corrida
+- Ojo: .gitignore excluye *.onnx y *.mp3; los que van en el repositorio se agregan con `git add -f`
 - [ ] Falta: oírla con una canción de Jorge; en música real va a fallar más que en la inventada
 
 ---

@@ -117,13 +117,15 @@ class Revision(private val a: MainActivity, private val c: MainActivity.Cancion)
     // ---------- moverse ----------
 
     private fun mover(t: Double) { pos = t.coerceIn(0.0, maxOf(0.0, onda.total)); onda.pos = pos; mapa.pos = pos; if (onda.total > 0) txtTiempo.text = reloj(pos) }
-    private fun alPunto() { anima?.end(); tocador.ir(pos) }
+    /** end() en una animación que ya terminó la repite y devolvía la línea al sitio anterior: solo si sigue en marcha. */
+    private fun acaba() { anima?.let { if (it.isRunning) it.end() }; anima = null }
+    private fun alPunto() { acaba(); tocador.ir(pos) }
     private fun ir(t: Double) {
         if (tocador.tocando && !tocador.repite) { tocador.ir(t); mover(t); return }
         if (tocador.tocando) tocador.parar()
         anima?.cancel(); anima = ValueAnimator.ofFloat(0f, 1f).apply { duration = 180; val de = pos; addUpdateListener { mover(de + (t - de) * it.animatedFraction); if (it.animatedFraction == 1f) tocador.ir(t) }; start() }
     }
-    private fun paso(d: Double) { if (tocador.tocando) { mover(tocador.donde()); tocador.parar() }; anima?.end(); mover(pos + d); tocador.arrastrar(pos) }
+    private fun paso(d: Double) { if (tocador.tocando) { mover(tocador.donde()); tocador.parar() }; acaba(); mover(pos + d); tocador.arrastrar(pos) }
     private fun golpes() = pistas[pista]?.golpes ?: FloatArray(0)
     private fun nota(hacia: Int) {
         val g = golpes(); if (g.isEmpty()) { a.toast("Buscando las notas…"); return }
@@ -141,7 +143,7 @@ class Revision(private val a: MainActivity, private val c: MainActivity.Cancion)
     private fun marcar(tipo: String) {
         if (onda.total <= 0) return
         if (tocador.tocando) { if (!tocador.repite) mover(tocador.donde()); val r = tocador.repite; tocador.parar(); if (r) mover(tocador.donde()) }
-        anima?.end()
+        acaba()
         val t = Math.round(pos * 100) / 100.0; val clase = marcas.filter { it.tipo.isEmpty() == tipo.isEmpty() }
         if (clase.any { t >= it.t - .05 && t < it.t + it.l }) { decir("Esta parte ya está marcada"); return }
         val hasta = minOf(clase.filter { it.t > t }.minOfOrNull { it.t } ?: onda.total, onda.total) - t
