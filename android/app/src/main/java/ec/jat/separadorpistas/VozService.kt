@@ -97,7 +97,7 @@ class VozService : Service() {
         }
         /** Sigue con lo que quedó pendiente. */
         fun retomar(ctx: Context) {
-            val l = cola(ctx).filter { "s" + it.huella !in estados }; if (l.isEmpty()) return
+            val l = cola(ctx).filter { !estados.containsKey("s" + it.huella) }; if (l.isEmpty()) return
             l.forEach { encolar(Pedido(it.id, "s" + it.huella, it.completo, it)) }; arrancar(ctx)
         }
         fun olvidar() { synchronized(filas) { filas[0].cola.clear() }; estados.keys.filter { it[0] == 's' }.forEach { estados.remove(it) } }
@@ -184,7 +184,7 @@ class VozService : Service() {
         ultimo = startId
         try { if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(NOTIF, n) }
         catch (e: Exception) { android.util.Log.w("SEPJAT", "Servicio", e); stopSelf(startId); return START_NOT_STICKY }      // Android no lo dejó: sigue el vigilante (Noche)
-        if (intent == null) cola(this).filter { "s" + it.huella !in estados }.forEach { encolar(Pedido(it.id, "s" + it.huella, it.completo, it)) }      // Android la cerró y la volvió a abrir
+        if (intent == null) cola(this).filter { !estados.containsKey("s" + it.huella) }.forEach { encolar(Pedido(it.id, "s" + it.huella, it.completo, it)) }      // Android la cerró y la volvió a abrir
         if (wl == null) wl = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jat:voz").apply { setReferenceCounted(false) }
         val nada = synchronized(filas) {
             for (f in filas) if (!f.vivo && f.cola.isNotEmpty()) { f.vivo = true; Thread({ trabajar(f) }, "voz").start() }

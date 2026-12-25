@@ -212,7 +212,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun puede(c: Cancion) = c.huella !in hechas && "s" + c.huella !in VozService.estados
+    private fun puede(c: Cancion) = c.huella !in hechas && !VozService.estados.containsKey("s" + c.huella)
     private fun separarVarias() {
         val l = marcadas.mapNotNull { h -> todas.find { it.huella == h } }.filter { puede(it) }
         if (l.isEmpty()) { toast("Primero toca las canciones que quieres separar"); return }
