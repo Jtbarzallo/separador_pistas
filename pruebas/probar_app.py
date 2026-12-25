@@ -35,6 +35,9 @@ def espera(f, seg):
         if f(): return True
         time.sleep(3)
     return False
+def fin(e, t, v, x):
+    foto('falla'); open('capturas/log.txt', 'w').write(''.join(__import__('traceback').format_exception(e, t, v)) + '\n'.join(adb('logcat', '-d', '-s', 'SEPJAT', 'AndroidRuntime').splitlines()[-60:]))
+sys.excepthook = lambda e, t, v: fin(e, t, v, 0)
 arriba = lambda: [sh('input swipe 540 700 540 1900 200') for _ in range(5)]
 for _ in range(40):
     if 'listo' in sh('touch /sdcard/Download/x && rm /sdcard/Download/x && echo listo'): break
@@ -55,7 +58,7 @@ for _ in range(2):
             b = list(map(int, re.findall(r'\d+', n.get('bounds')))); sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); break
 time.sleep(2); foto('1_canciones'); tx = ' '.join(n.get('text', '') for n in nodos()); ok('Himno a la alegría' in tx and tx.count('Canción de JAT 8D') == 1 and tx.count('Sin separar') == 2, 'salen las canciones y no los audios de WhatsApp')
 toca('Himno a la alegría'); foto('2_sin_separar'); toca('Separar en 6 pistas'); ok(espera(lambda: halla('Detener'), 60), 'empieza sin bajar nada')
-ok(espera(lambda: logs('pedazo 3 de'), 240), 'separa sin internet'); foto('5_separando'); toca('Detener'); time.sleep(20); n1 = logs('pedazo')[-1]
+ok(espera(lambda: logs('pedazo 3 de'), 240), 'separa sin internet'); (logs('pedazo') or [0/0]); foto('5_separando'); toca('Detener'); time.sleep(20); n1 = logs('pedazo')[-1]
 toca('Separar en 6 pistas'); sh('input keyevent HOME'); ok(espera(lambda: logs('SEPARADA'), 600), 'se detiene, sigue y termina con la app en segundo plano: ' + ' '.join(logs('SEPARADA')[-1:])[-80:])
 ok(not logs('pedazo 1 de')[1:], 'no empezó de nuevo'); sh(f'am start -n {P}/.MainActivity'); time.sleep(4); foto('6_pistas'); ok(all(halla(t) for t in ('Voz', 'Batería', 'Teclado', 'Otros')), 'muestra las seis pistas')
 f = [x for x in sh('ls "/sdcard/Download/JAT8D/Grabaciones separadas/"').strip().splitlines()]; hue = hashlib.sha1(f'alegria.mp3|{os.path.getsize("pruebas/alegria.mp3")}'.encode()).hexdigest()[:12]
@@ -89,9 +92,6 @@ def hoja(z):
                 if e.find('pitch') is not None and 'stop' not in [k.get('type') for k in e.findall('tie')]: F.add((c * 16 + u, 12 * (int(e.findtext('pitch/octave')) + 1) + d0[e.findtext('pitch/step')] + int(e.findtext('pitch/alter', '0'))))
         assert t == 16, f'compás {c + 1} no cuadra: {t}'
     return r, F, ac
-def fin(e, t, v, x):
-    foto('falla'); open('capturas/log.txt', 'w').write(''.join(__import__('traceback').format_exception(e, t, v)) + '\n'.join(adb('logcat', '-d', '-s', 'SEPJAT', 'AndroidRuntime').splitlines()[-60:]))
-sys.excepthook = lambda e, t, v: fin(e, t, v, 0)
 def busca(q): return next((l for l in sh('ls /sdcard/Download/SeparadorJAT/Partituras/').splitlines() if q in l), '')
 arriba(); toca('Crear partitura de piano', 6); ok(espera(lambda: logs('PARTITURA (piano)'), 120), 'partitura de piano: ' + ' '.join(logs('PARTITURA (piano)')[-1:])[-90:]); time.sleep(3); r2, F2, a2 = hoja(busca('(piano)')); ok(r2.findtext('.//staves') == '2' and len(F2) > 60 and set(a2) <= {'C', 'G', 'Em', 'Am', 'F', 'Dm'} and 'G' in a2, f'dos pentagramas, {len(F2)} notas, acordes {a2[:8]}')
 arriba(); n0 = len(logs('PARTITURA DIBUJADA')); b_ = [n for n in nodos() if n.get('text') == '👁 Ver']
