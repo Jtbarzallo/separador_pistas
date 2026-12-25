@@ -131,6 +131,11 @@ for _ in range(6):
 else: print(sh('content query --uri content://media/external/audio/media --projection _display_name:title:duration:is_music'))
 toca('Arpegios'); toca('Separar en 6 pistas'); ok(espera(lambda: logs('SEPARADA Arpegios'), 300), 'separa la canción de guitarra'); time.sleep(4)
 import json; V = {tuple(v) for v in json.load(open('pruebas/arpegios.json'))}; toca('Crear partitura de guitarra', 6); ok(espera(lambda: logs('PARTITURA (guitarra)'), 120), 'partitura de guitarra: ' + ' '.join(logs('PARTITURA (guitarra)')[-1:])[-90:]); time.sleep(3); r3, F3, a3 = hoja(busca('(guitarra)')); ok(len(F3 & V) >= .85 * len(V), f'guitarra: {len(F3 & V)} de {len(V)} notas en su lugar exacto, sobran {len(F3 - V)}'); ok(a3[:4] == ['Am', 'F', 'C', 'G'], f'acordes: {a3}')
+toca('Aprender a tocarla', 12); ok(bool(halla('Falta Tablaturas JAT')), 'sin Tablaturas JAT, ofrece descargarla'); toca('Ahora no')
+sp.run('curl -sfL -o /tmp/tab.apk https://github.com/Jtbarzallo/tablaturas_jat/releases/latest/download/TablaturasJAT.apk', shell=True)      # solo arm64: en el simulador se instala si puede traducir
+print(adb('install', '/tmp/tab.apk', t=200)); foto('25_aprender')
+if P.replace('separadorpistas', 'tablaturas') in sh('pm list packages'):
+    sh('pm grant ec.jat.tablaturas android.permission.READ_MEDIA_AUDIO'); toca('Aprender a tocarla'); time.sleep(5); ok('ec.jat.tablaturas' in sh('dumpsys activity activities | grep -i resumed'), 'abre la canción en Tablaturas JAT'); foto('26_tablaturas'); sh('input keyevent 3'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(2)
 arriba(); n0 = len(logs('PARTITURA DIBUJADA')); foto('23_lista'); toca('👁 Ver', 4); ok(espera(lambda: len(logs('PARTITURA DIBUJADA')) > n0, 60), 'se ve la de guitarra'); time.sleep(2); foto('24_guitarra'); toca('Cerrar partitura')
 # las seis partituras de una vez
 toca('Volver a la lista'); toca('Himno a la alegría'); toca('Crear las 6 de una vez', 7); time.sleep(2); foto('25_seis'); ok(espera(lambda: logs('ESCRITAS'), 400), 'escribe las seis: ' + ' '.join(logs('ESCRITAS')[-1:])[-30:]); time.sleep(3); foto('26_seis_listas')

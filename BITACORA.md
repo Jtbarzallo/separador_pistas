@@ -7,6 +7,18 @@ Cada cambio, de lo más nuevo a lo más antiguo. Antes de cada cambio se revisa 
 
 ---
 
+## 25 dic 2026 — 🎓 Aprender a tocarla
+**Pedido de Jorge:** no entiende las partituras; quiere tablaturas o aprender paso a paso.
+
+**Decisión:** no repetir otra app: Tablaturas JAT ya hacía tablaturas; allí se hizo la lección paso a paso. Aquí va el botón «🎓 Aprender a tocarla» en la tarjeta Guitarra: abre esa canción allá (extra «clave») y, si no hay tablatura, la hace sola.
+
+**Checklist**
+- [x] Botón con su explicación; si falta Tablaturas JAT o es vieja, ofrece descargarla
+- [x] Aviso debajo de las partituras para quien no las lee
+- [ ] Pendiente: pasar al Separador el oído de guitarra afinado en Tablaturas (rasgueo: 421 → 452 notas bien de 600)
+
+---
+
 ## 25 dic 2026 — ⚡ Más rápido, lista de espera que no se pierde y partitura de cada pista
 **Reporte de Jorge:** eligió unas 20 canciones y en toda la noche se separó una. Pidió acelerar la separación y partitura de las demás pistas. No entendió el botón "Agregar un archivo XML": **nunca suponer que entiende; decir para qué sirve cada cosa**.
 

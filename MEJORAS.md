@@ -10,10 +10,12 @@ Revisar esta lista antes de cada cambio y agregar aquí cada mejora nueva.
 - [x] 2026-12-24: 🎧 Solo en varias pistas a la vez; punteo/rasgueo en su propia fila; aviso claro de "En espera"
 - [x] 2026-12-24: 🌊 onda con lupa, imán, nota a nota, repetir y varias partes marcadas en Punteo / Rasgueo
 - [x] 2026-12-24: 🎸🎹 partitura de guitarra y de piano, con los acordes escritos
+- [x] 2026-12-25: 🎓 botón «Aprender a tocarla» (abre la lección en Tablaturas JAT)
 
 - [x] 2026-12-25: ⚡ motor más rápido y con menos memoria; 📋 elegir varias y lista de espera que no se pierde; 🥁 partitura de cada pista, batería incluida; textos que explican para qué es cada botón
 
 ## Pendientes
+- [ ] 🎼 Pasar a la partitura de guitarra el oído afinado en Tablaturas JAT (rasgueo 421 → 452 de 600)
 - [ ] 🎼 Partitura solo del punteo (con la pista de punteo ya separada)
 - [ ] 🐢 Partitura fácil: solo la melodía y los acordes, para tocar rápido
 - [ ] 🎼 Limpiar mejor el punteo aprendiendo las notas de las partes marcadas (hoy mejora más dónde está que lo limpio que suena)

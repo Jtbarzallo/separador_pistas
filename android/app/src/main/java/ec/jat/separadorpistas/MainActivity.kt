@@ -369,6 +369,7 @@ class MainActivity : Activity() {
             mas(boton("✍ Crear las 6 de una vez", VERDE).apply { setOnClickListener { crear(s, (0..5).toList()) } }, 8)
             mas(texto("O varias pistas juntas en una sola hoja:", 16f, GRIS), 12)
             mas(fila(b("🎤 Voz y bajo", 6), b("🎹 Piano", 7)), 6)
+            mas(texto("¿No lees partituras? Más abajo, en Guitarra, toca «🎓 Aprender a tocarla»: te enseña sin notas.", 16f, OSCURO, true), 10)
             mas(texto("El piano junta teclado, guitarra y otros. Todas son borradores: la app se equivoca en algunas notas y hay que corregirlas.", 15f, GRIS), 8)
         } else mas(texto("Primero separa la canción con el botón verde de arriba. Después, aquí la app podrá escribir la partitura de cada pista.", 16f, GRIS), 6)
         mas(texto("¿Ya tienes la partitura en tu celular, por ejemplo bajada de internet? Agrégala para guardarla junto a esta canción. Sirven los archivos que terminan en .xml o .mxl.", 15f, GRIS), 14)
@@ -428,12 +429,21 @@ class MainActivity : Activity() {
             mas(boton("Preparar guitarra", VERDE).apply { setOnClickListener { isEnabled = false; text = "⏳ Preparando…"; val app = applicationContext
                 Thread { val mal = try { Seis.prepararGuitarra(app, s); null } catch (x: Exception) { x.message ?: "No se pudo" }; main.post { if (!isDestroyed) { toast(mal ?: "🎸 Guitarra lista para Tablaturas JAT"); pintarCancion() } } }.start() } }, 10) }
         else {
-            mas(texto("✔ Lista para Tablaturas JAT", 16f, VERDE, true), 4)
+            mas(boton("🎓 Aprender a tocarla", VERDE).apply { setOnClickListener { aprender(s) } }, 8)
+            mas(texto("Para quien no lee partituras: te enseña paso a paso qué cuerda y qué traste pisar. Se abre en Tablaturas JAT.", 15f, GRIS), 6)
             if (e != null) { txtPunteo = texto(VozService.texto("p" + s.clave), 17f, NARANJA, true); mas(txtPunteo!!, 8) }
             mas(if (e != null) boton("✖ Detener punteo y rasgueo", NARANJA).apply { setOnClickListener { VozService.cancelarClave(this@MainActivity, "p" + s.clave); pintarCancion() } }
                 else if (VozService.buscar(this@MainActivity, "p" + s.clave) != null) boton("🎼 Escuchar punteo y rasgueo", Color.parseColor("#E8E4F8"), Color.parseColor("#3C3489")).apply { setOnClickListener { mezcla?.pausar(); Revision(this@MainActivity, s).mostrar() } }
                 else boton("Separar punteo y rasgueo", MORADO).apply { setOnClickListener { pedirPunteo(s) } }, 10)
         }
+    }
+    /** Abre la canción en Tablaturas JAT (si no hay tablatura, la hace) y empieza la lección. */
+    private fun aprender(s: Cancion) {
+        mezcla?.pausar()
+        val v = try { packageManager.getPackageInfo("ec.jat.tablaturas", 0).longVersionCode } catch (e: Exception) { 0L }
+        if (v >= 14) try { startActivity(Intent().setClassName("ec.jat.tablaturas", "ec.jat.tablaturas.MainActivity").putExtra("clave", s.clave).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (e: Exception) { android.util.Log.w("SEPJAT", "Tablaturas", e) }
+        AlertDialog.Builder(this).setTitle(if (v == 0L) "Falta Tablaturas JAT" else "Actualiza Tablaturas JAT").setMessage("La lección está en la app Tablaturas JAT. Descárgala, instálala y vuelve a tocar este botón.")
+            .setPositiveButton("Descargar") { _, _ -> try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Jtbarzallo/tablaturas_jat/releases/latest/download/TablaturasJAT.apk"))) } catch (e: Exception) { toast("No encontré un navegador") } }.setNegativeButton("Ahora no", null).show()
     }
     fun pedirPunteo(c: Cancion) { VozService.pedir(this, VozService.Pedido(c.id, "p" + c.clave, c.completo)); toast("🎼 Punteo y rasgueo: empezó."); pintarCancion() }
 
