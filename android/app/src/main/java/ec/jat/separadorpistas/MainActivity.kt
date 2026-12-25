@@ -239,7 +239,7 @@ class MainActivity : Activity() {
     private fun porQue() {
         val b = StringBuilder()
         if (Build.VERSION.SDK_INT >= 30) for (x in (getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getHistoricalProcessExitReasons(packageName, 0, 6)) {
-            val q = when (x.reason) { 3 -> "el celular se quedó sin memoria"; 10, 11 -> "alguien la cerró, o el ahorro de batería del celular"; 2 -> "el sistema la cerró de golpe (suele ser por memoria o batería)"; 9 -> "gastaba demasiados recursos"; 4, 5 -> "la app falló"; 6 -> "la app dejó de responder"; 1 -> "se cerró sola, normal"; 12 -> "otra parte del sistema se cerró"; 8 -> "cambió un permiso"; else -> "motivo ${x.reason} del sistema" }
+            val q = when (x.reason) { 3 -> "el celular se quedó sin memoria"; 10, 11 -> "alguien la cerró, o el ahorro de batería del celular"; 2 -> "el sistema la cerró de golpe (suele ser por memoria o batería)"; 9 -> "gastaba demasiados recursos"; 4, 5 -> "la app falló"; 6 -> "la app dejó de responder"; 1 -> "se cerró sola, normal"; 12 -> "otra parte del sistema se cerró"; 8 -> "cambió un permiso"; else -> "el celular la cerró sin decir el motivo" }
             b.append("• ").append(java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale("es")).format(java.util.Date(x.timestamp))).append(": ").append(q).append(".\n\n")
         }
         AlertDialog.Builder(this).setTitle("❓ Por qué se cerró la app").setMessage(if (b.isEmpty()) "Android no tiene anotado ningún cierre." else "$b" + "Mándale una captura de esto a Claude si algo quedó a medias.").setPositiveButton("Entendido", null).show()
