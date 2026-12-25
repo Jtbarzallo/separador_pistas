@@ -42,13 +42,6 @@ public final class Varias {
     }
     static final double ECO = 0.8;
 
-    /** Quita lo que "oye" donde casi no hay sonido, como la cola de la canción. x: la pista a 22050. */
-    public static List<Notas.Nota> limpiar(List<Notas.Nota> l, float[] x) {
-        int B = 2205, n = x.length / B; if (n < 10) return l; double[] e = new double[n]; for (int i = 0; i < n; i++) { double s = 0; for (int k = i * B; k < (i + 1) * B; k++) s += x[k] * x[k]; e[i] = Math.sqrt(s / B); }
-        double[] o = e.clone(); java.util.Arrays.sort(o); double piso = .03 * o[(int) (n * .95)]; List<Notas.Nota> r = new ArrayList<>();
-        for (Notas.Nota q : l) { int i = Math.min(n - 1, (int) (q.ini * 10)); if (Math.max(e[i], e[Math.min(n - 1, i + 1)]) >= piso) r.add(q); }
-        return r;
-    }
     public static List<Notas.Nota> guitarra(float[][][] r) { return armar(r, 40, 88, .65, .4); }
     public static List<Notas.Nota> piano(float[][][] r) { return armar(r, 33, 96, .6, .4); }
     public static Notas.Parte parteGuitarra(List<Notas.Nota> l, String[] ac, double[] b, int inicio) { return Notas.Parte.guitarra(Notas.juntar(l, b, inicio, 6), ac); }

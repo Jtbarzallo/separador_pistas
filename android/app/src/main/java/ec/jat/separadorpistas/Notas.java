@@ -222,8 +222,8 @@ public final class Notas {
 
     /** El acorde de cada medio compás ("" si es el mismo o no está claro). Usa todo lo que suena y el bajo. */
     public static String[] acordes(List<Nota> todas, List<Nota> bajo, double[] b, int inicio) {
-        double fin = 0; for (Nota n : todas) fin = Math.max(fin, n.fin); int m = Math.max(0, (int) Math.ceil((lugar(fin, b) - inicio) / 2)); double[][] h = new double[m][12], g = new double[m][12];
-        for (int k = 0; k < 2; k++) for (Nota n : k == 0 ? todas : bajo) { double a = (lugar(n.ini, b) - inicio) / 2, z = Math.min(a + 1.5, (lugar(n.fin, b) - inicio) / 2);
+        double fin = 0; for (Nota n : todas) fin = Math.max(fin, n.fin); int m = Math.max(0, (int) Math.ceil((lugar(fin, b) - inicio) / 2)); double[][] h = new double[m][12], g = new double[m][12]; boolean[] nace = new boolean[m];                     // sin una nota que empiece ahí no hay acorde nuevo: es el eco del anterior
+        for (int k = 0; k < 2; k++) for (Nota n : k == 0 ? todas : bajo) { double a = (lugar(n.ini, b) - inicio) / 2, z = Math.min(a + 1.5, (lugar(n.fin, b) - inicio) / 2); int en = (int) Math.floor(a + .06); if (en >= 0 && en < m) nace[en] = true;
             for (int i = Math.max(0, (int) Math.floor(a + .06)); i < m && i < z; i++) { double q = Math.min(z, i + 1) - Math.max(a, i); if (q > 0) (k == 0 ? h : g)[i][n.midi % 12] += Math.min(q, .5); } }
         // los acordes propios de la tonalidad tienen ventaja: ayuda cuando solo hay un punteo encima del bajo
         double[] tt = new double[12]; for (int i = 0; i < m; i++) for (int p = 0; p < 12; p++) tt[p] += h[i][p] + g[i][p]; int ton = 0; double mt = -1;
@@ -236,7 +236,7 @@ public final class Notas {
             int x = 0, p = 0, q = 0; for (int k = 0; k < 24; k++) { if (v[c][k] + v[c + 1][k] > v[c][x] + v[c + 1][x]) x = k; if (v[c][k] > v[c][p]) p = k; if (v[c + 1][k] > v[c + 1][q]) q = k; }
             boolean dos = v[c][p] + v[c + 1][q] > v[c][x] + v[c + 1][x] + .5; cual[c] = dos ? p : x; cual[c + 1] = dos ? q : x; }
         if (m % 2 == 1) { int x = 0; for (int k = 0; k < 24; k++) if (v[m - 1][k] > v[m - 1][x]) x = k; cual[m - 1] = x; }
-        int ant = -1; for (int i = 0; i < m; i++) { boolean claro = v[i][cual[i]] > 1; r[i] = claro && cual[i] != ant ? cual[i] % 12 + (cual[i] < 12 ? "" : "m") : ""; if (claro) ant = cual[i]; }
+        int ant = -1; for (int i = 0; i < m; i++) { boolean claro = nace[i] && v[i][cual[i]] > 1; r[i] = claro && cual[i] != ant ? cual[i] % 12 + (cual[i] < 12 ? "" : "m") : ""; if (claro) ant = cual[i]; }
         return r;
     }
 
