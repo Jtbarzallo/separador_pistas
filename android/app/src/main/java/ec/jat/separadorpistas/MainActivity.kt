@@ -101,6 +101,8 @@ class MainActivity : Activity() {
     private var todas = listOf<Cancion>(); private var vistas = listOf<Cancion>()
     private var hechas = mapOf<String, Pistas.Hecha>(); private var hojas = listOf<Partituras.Hoja>()
     private var filtro = 0; private var abierta: Cancion? = null; private var mezcla: Mezcla? = null
+    private var eligiendo = false; private val marcadas = LinkedHashSet<String>(); private lateinit var filaElegir: LinearLayout; private lateinit var btnElegir: Button; private lateinit var btnSeparar: Button
+    private lateinit var panel: LinearLayout; private lateinit var txtPanel: TextView
     private var escribiendo: String? = null; private var escribeTxt = ""
     private lateinit var adaptador: Adaptador; private lateinit var txtResumen: TextView; private lateinit var buscar: EditText
     private lateinit var paginaLista: View; private lateinit var paginaCancion: ScrollView; private lateinit var filtros: List<Button>
@@ -117,14 +119,14 @@ class MainActivity : Activity() {
         if (tienePermiso()) cargar() else pedirPermisos()
     }
     override fun onStart() {
-        super.onStart(); Seis.alCambiar = { main.post { if (!isDestroyed) alAvanzar() } }
+        super.onStart(); VozService.retomar(this)
         contentResolver.registerContentObserver(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, cambios)
         if (tienePermiso()) { cargar(); Noche.revisar(this) }; main.post(reloj)
     }
-    override fun onStop() { mezcla?.pausar(); Seis.alCambiar = null; contentResolver.unregisterContentObserver(cambios); main.removeCallbacks(otraVez); main.removeCallbacks(reloj); super.onStop() }
+    override fun onStop() { mezcla?.pausar(); contentResolver.unregisterContentObserver(cambios); main.removeCallbacks(otraVez); main.removeCallbacks(reloj); super.onStop() }
     override fun onDestroy() { mezcla?.cerrar(); if (actual?.get() === this) actual = null; super.onDestroy() }
     @Deprecated("Botón atrás")
-    override fun onBackPressed() { if (abierta != null) cerrar() else moveTaskToBack(true) }
+    override fun onBackPressed() { if (abierta != null) cerrar() else if (eligiendo) { eligiendo = false; filtrar() } else moveTaskToBack(true) }
 
     /** Canción nueva en el celular, o pistas nuevas que hizo JAT 8D: se actualiza sola. */
     private val otraVez = Runnable { cargar() }
@@ -175,9 +177,19 @@ class MainActivity : Activity() {
         c.mas(buscar, 6)
         filtros = listOf("Todas", "Separadas", "Partituras").mapIndexed { i, t -> boton(t, SUAVE, OSCURO).apply { textSize = 16f; setOnClickListener { filtro = i; filtrar() } } }
         c.mas(fila(*filtros.toTypedArray()), 8)
+        btnElegir = boton("☑ Elegir varias para separar", VERDE).apply { setOnClickListener { eligiendo = true; marcadas.clear(); filtro = 0; filtrar() } }; c.mas(btnElegir, 8)
+        btnSeparar = boton("", VERDE).apply { setOnClickListener { separarVarias() } }
+        filaElegir = columna().apply { visibility = View.GONE
+            addView(texto("Toca cada canción que quieras separar. Se harán una por una, en orden.", 16f, OSCURO, true)); mas(btnSeparar, 6)
+            mas(fila(boton("Marcar todas", SUAVE, OSCURO).apply { setOnClickListener { vistas.filter { puede(it) }.forEach { marcadas.add(it.huella) }; filtrar() } }, boton("Cancelar", Color.parseColor("#ECEDEF"), TEXTO).apply { contentDescription = "Dejar de elegir"; setOnClickListener { eligiendo = false; filtrar() } }), 6) }
+        c.mas(filaElegir, 8)
+        txtPanel = texto("", 17f, NARANJA, true)
+        panel = columna().apply { background = caja(Color.parseColor("#FFF6E5"), 12); setPadding(dp(12), dp(10), dp(12), dp(10)); visibility = View.GONE; addView(txtPanel)
+            mas(boton("✖ Detener la lista", Color.WHITE, NARANJA).apply { textSize = 16f; setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("¿Detener la lista?").setMessage("Las canciones que ya están listas se quedan. Las que faltan salen de la lista de espera.").setPositiveButton("Detener") { _, _ -> VozService.detenerTodo(this@MainActivity); filtrar() }.setNegativeButton("Seguir separando", null).show() } }, 8) }
+        c.mas(panel, 8)
         txtResumen = texto("", 16f, GRIS).apply { setPadding(0, dp(8), 0, dp(6)) }; c.addView(txtResumen)
         adaptador = Adaptador()
-        c.addView(ListView(this).apply { adapter = adaptador; divider = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT); dividerHeight = dp(10); isFastScrollEnabled = true; clipToPadding = false; setPadding(0, 0, 0, dp(16)); addFooterView(firma(), null, false); setOnItemClickListener { _, _, i, _ -> vistas.getOrNull(i)?.let { abrir(it) } } }, LinearLayout.LayoutParams(-1, 0, 1f))
+        c.addView(ListView(this).apply { adapter = adaptador; divider = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT); dividerHeight = dp(10); isFastScrollEnabled = true; clipToPadding = false; setPadding(0, 0, 0, dp(16)); addFooterView(firma(), null, false); setOnItemClickListener { _, _, i, _ -> vistas.getOrNull(i)?.let { if (!eligiendo) abrir(it) else if (!puede(it)) toast(if (it.huella in hechas) "Esa ya está separada" else "Esa ya está en la lista") else { if (!marcadas.remove(it.huella)) marcadas.add(it.huella); filtrar() } } } }, LinearLayout.LayoutParams(-1, 0, 1f))
         return c
     }
 
@@ -189,20 +201,55 @@ class MainActivity : Activity() {
             val f = v as? LinearLayout ?: columna().apply { setPadding(dp(14), dp(12), dp(14), dp(12)); background = caja(Color.WHITE, 12, true)
                 addView(texto("", 19f, TEXTO, true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }); addView(texto("", 16f, GRIS).apply { setSingleLine(); ellipsize = TextUtils.TruncateAt.END }); addView(texto("", 16f, GRIS, true).apply { setPadding(0, dp(4), 0, 0) }) }
             val c = vistas[p]; val e = VozService.estados["s" + c.huella]; val n = hojas.count { it.huella == c.huella }; val lista = c.huella in hechas
-            (f.getChildAt(0) as TextView).text = c.titulo
+            val marca = c.huella in marcadas; (f.getChildAt(0) as TextView).text = (if (!eligiendo || !puede(c)) "" else if (marca) "✅ " else "⬜ ") + c.titulo
+            f.background = caja(if (eligiendo && marca) SUAVE else Color.WHITE, 12, true); val malo = if (e == null && !lista) VozService.motivo(this@MainActivity, c.huella) else null
             (f.getChildAt(1) as TextView).apply { text = c.artista; visibility = if (c.artista.isBlank()) View.GONE else View.VISIBLE }
             (f.getChildAt(2) as TextView).apply {
-                text = if (e != null) (if (VozService.espera("s" + c.huella) != null) "⏳ En espera" else "⏳ Separando: ${(e.optDouble("p", 0.0) * 100).toInt()} %") else (if (lista) "✔ 6 pistas" else "Sin separar") + if (n > 0) "  ·  🎼 $n partitura${if (n > 1) "s" else ""}" else ""
+                text = if (e != null) (if (VozService.espera("s" + c.huella) != null) "⏳ En espera" else "⏳ Separando: ${(e.optDouble("p", 0.0) * 100).toInt()} %") else (if (lista) "✔ 6 pistas" else if (malo != null) "⚠ No se pudo" else "Sin separar") + if (n > 0) "  ·  🎼 $n partitura${if (n > 1) "s" else ""}" else ""
                 setTextColor(if (e != null) NARANJA else if (lista) VERDE else GRIS)
             }
             return f
         }
     }
 
+    private fun puede(c: Cancion) = c.huella !in hechas && "s" + c.huella !in VozService.estados
+    private fun separarVarias() {
+        val l = marcadas.mapNotNull { h -> todas.find { it.huella == h } }.filter { puede(it) }
+        if (l.isEmpty()) { toast("Primero toca las canciones que quieres separar"); return }
+        if (!Pistas.disponible()) { toast("Este celular no puede separar (necesita Android 10 y 64 bits)"); return }
+        eligiendo = false; marcadas.clear(); VozService.pedirVarias(this, l); filtrar()
+        if (l.size > 1) sinParar(true)
+    }
+    /** Dice en palabras cómo va la lista de espera. */
+    private fun pintarPanel() {
+        val q = VozService.cola(this); panel.visibility = if (q.isEmpty() || eligiendo) View.GONE else View.VISIBLE; if (q.isEmpty()) return
+        val t = maxOf(VozService.total(this), q.size); val a = q.firstOrNull { VozService.estados["s" + it.huella] != null && VozService.espera("s" + it.huella) == null }; val m = Seis.minutosUltima(this) * q.size
+        val x = (if (a == null) "⏳ Empezando…" else "⏳ Canción ${t - q.size + 1} de $t: ${a.titulo}\n" + VozService.texto("s" + a.huella).replace("\"${a.titulo}\": ", "")) + (if (q.size > 1) "\nFaltan ${q.size}, contando esta" + (if (m > 0) ": unas " + (if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min") else "") else "") + "."
+        if (txtPanel.text.toString() != x) txtPanel.text = x
+    }
+    /** Xiaomi y otros cierran las apps en la noche. Aquí se le pide que no, explicando para qué. */
+    private fun sinParar(solaSiFalta: Boolean) {
+        val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager; val libre = pm.isIgnoringBatteryOptimizations(packageName); if (libre && solaSiFalta) return
+        val xiaomi = Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+        AlertDialog.Builder(this).setTitle("🔋 Que no se detenga de noche").setMessage("Para ahorrar batería, el celular puede cerrar esta app mientras duermes y la lista se queda a medias.\n\n" + (if (libre) "✔ El permiso de batería ya está dado.\n\n" else "Paso 1: toca \"Dar permiso\" y luego \"Permitir\".\n\n") + "Paso 2, solo en Xiaomi o Redmi: toca \"Inicio automático\", busca Separador de Pistas y préndelo.\n\nDeja el celular cargando durante la noche.")
+            .apply { if (!libre) setPositiveButton("Dar permiso") { _, _ -> try { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) } catch (e: Exception) { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } } }
+            .setNeutralButton("Inicio automático") { _, _ -> try { startActivity(xiaomi) } catch (e: Exception) { toast("Este celular no tiene esa opción. No hace falta.") } }.setNegativeButton(if (libre) "Cerrar" else "Ahora no", null).show()
+    }
+    /** ❓ Lo que Android anotó cada vez que cerró la app, en palabras sencillas. */
+    private fun porQue() {
+        val b = StringBuilder()
+        if (Build.VERSION.SDK_INT >= 30) for (x in (getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getHistoricalProcessExitReasons(packageName, 0, 6)) {
+            val q = when (x.reason) { 3 -> "el celular se quedó sin memoria"; 10, 11 -> "alguien la cerró, o el ahorro de batería del celular"; 2 -> "el sistema la cerró de golpe (suele ser por memoria o batería)"; 9 -> "gastaba demasiados recursos"; 4, 5 -> "la app falló"; 6 -> "la app dejó de responder"; 1 -> "se cerró sola, normal"; 12 -> "otra parte del sistema se cerró"; 8 -> "cambió un permiso"; else -> "motivo ${x.reason} del sistema" }
+            b.append("• ").append(java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale("es")).format(java.util.Date(x.timestamp))).append(": ").append(q).append(".\n\n")
+        }
+        AlertDialog.Builder(this).setTitle("❓ Por qué se cerró la app").setMessage(if (b.isEmpty()) "Android no tiene anotado ningún cierre." else "$b" + "Mándale una captura de esto a Claude si algo quedó a medias.").setPositiveButton("Entendido", null).show()
+    }
     private fun llano(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(TILDES, "")
     private fun filtrar() {
         val t = llano(buscar.text.toString().trim())
         filtros.forEachIndexed { i, b -> b.background = caja(if (i == filtro) AZUL else SUAVE); b.setTextColor(if (i == filtro) Color.WHITE else OSCURO); b.isSelected = i == filtro }
+        btnElegir.visibility = if (eligiendo) View.GONE else View.VISIBLE; filaElegir.visibility = if (eligiendo) View.VISIBLE else View.GONE
+        btnSeparar.text = if (marcadas.isEmpty()) "Separar (no has marcado ninguna)" else if (marcadas.size == 1) "Separar 1 canción" else "Separar ${marcadas.size} canciones"; pintarPanel()
         val con = hojas.map { it.huella }.toSet()
         vistas = todas.filter { (filtro == 0 || filtro == 1 && it.huella in hechas || filtro == 2 && it.huella in con) && (t.isEmpty() || llano(it.titulo).contains(t) || llano(it.artista).contains(t)) }
         val n = todas.count { it.huella in hechas }
@@ -224,12 +271,11 @@ class MainActivity : Activity() {
     }
 
     private fun menu(v: View) = PopupMenu(this, v).apply {
-        menu.add(0, 0, 0, (if (Noche.activa(this@MainActivity)) "✔ " else "") + "🌙 Separar de noche (12 a 7, cargando)"); menu.add(0, 1, 1, "🔄 Buscar actualización"); menu.add(0, 2, 2, "🎵 Abrir JAT 8D"); menu.add(0, 3, 3, "🎼 Abrir Tablaturas JAT")
-        setOnMenuItemClickListener { when (it.itemId) { 0 -> noche(); 1 -> Actualizador.buscar(this@MainActivity, false); 2 -> abrirApp("ec.jat.ocho", "JAT 8D"); else -> abrirApp("ec.jat.tablaturas", "Tablaturas JAT") }; true }
+        menu.add(0, 0, 0, (if (Noche.activa(this@MainActivity)) "✔ " else "") + "🌙 Separar de noche (12 a 7, cargando)"); menu.add(0, 4, 0, "🔋 Que no se detenga de noche"); menu.add(0, 5, 0, "❓ Por qué se cerró la app"); menu.add(0, 1, 1, "🔄 Buscar actualización"); menu.add(0, 2, 2, "🎵 Abrir JAT 8D"); menu.add(0, 3, 3, "🎼 Abrir Tablaturas JAT")
+        setOnMenuItemClickListener { when (it.itemId) { 0 -> noche(); 1 -> Actualizador.buscar(this@MainActivity, false); 4 -> sinParar(false); 5 -> porQue(); 2 -> abrirApp("ec.jat.ocho", "JAT 8D"); else -> abrirApp("ec.jat.tablaturas", "Tablaturas JAT") }; true }
     }.show()
     private fun noche() {
         val si = !Noche.activa(this)
-        if (si && !Seis.hayModelo(this)) { pedirModelo { noche() }; return }
         if (si && packageManager.getLaunchIntentForPackage("ec.jat.ocho") != null) AlertDialog.Builder(this).setTitle("🌙 Separar de noche")
             .setMessage("JAT 8D ya puede separar tus canciones de noche, y lo que separa aparece aquí también.\n\nPrende solo una de las dos: juntas gastan mucha memoria. ¿La prendo aquí?")
             .setPositiveButton("Prender aquí") { _, _ -> Noche.activar(this, true); toast("🌙 Prendido. Apágalo en JAT 8D.") }.setNegativeButton("Dejar en JAT 8D", null).show()
@@ -253,8 +299,9 @@ class MainActivity : Activity() {
             addView(columna().apply { addView(texto(s.titulo, 21f, TEXTO, true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }); if (s.artista.isNotBlank()) addView(texto(s.artista, 16f, GRIS)) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(6) }) })
         val e = VozService.estados["s" + s.huella]
         if (h == null || e != null) c.mas(tarjeta("Seis pistas").apply {
-            if (e != null) { txtAvance = texto(VozService.texto("s" + s.huella), 17f, NARANJA, true); mas(txtAvance!!, 6); mas(boton("✖ Detener", NARANJA).apply { setOnClickListener { VozService.cancelarClave("s" + s.huella); toast("Detenido. Si la separas otra vez, sigue desde donde quedó."); pintarCancion() } }, 10) }
+            if (e != null) { txtAvance = texto(VozService.texto("s" + s.huella), 17f, NARANJA, true); mas(txtAvance!!, 6); mas(boton("✖ Detener", NARANJA).apply { setOnClickListener { VozService.cancelarClave(this@MainActivity, "s" + s.huella); toast("Detenido. Si la separas otra vez, sigue desde donde quedó."); pintarCancion() } }, 10) }
             else {
+                VozService.motivo(this@MainActivity, s.huella)?.let { mas(texto("⚠ La última vez no se pudo: $it", 16f, NARANJA, true), 4) }
                 mas(texto("Voz, bajo, batería, teclado, guitarra y otros, cada uno por su lado. Se hace en tu celular y tarda varios minutos.", 16f, GRIS), 4)
                 mas(boton("Separar en 6 pistas", VERDE).apply { setOnClickListener { separar(s) } }, 10)
             }
@@ -293,58 +340,54 @@ class MainActivity : Activity() {
         if (m.total > 0) { b.max = (m.total / 1024).toInt(); if (!b.isPressed) b.progress = (m.cuadro / 1024).toInt(); tiempo?.text = "${mmss(m.cuadro)} / ${mmss(m.total)}" }
     }
     private fun mmss(c: Long) = (c / Pistas.SR).let { "%d:%02d".format(it / 60, it % 60) }
-    private val reloj = object : Runnable { override fun run() { avance(); abierta?.let { s -> decir(txtAvance, "s" + s.huella); decir(txtPunteo, "p" + s.clave) }; main.postDelayed(this, 500) } }
+    private val reloj = object : Runnable { override fun run() { avance(); if (abierta == null) pintarPanel(); abierta?.let { s -> decir(txtAvance, "s" + s.huella); decir(txtPunteo, "p" + s.clave) }; main.postDelayed(this, 500) } }
 
     private fun decir(t: TextView?, clave: String) { val x = VozService.texto(clave); if (t != null && x.isNotEmpty() && t.text.toString() != x) t.text = x }
 
     private fun separar(s: Cancion) {
         if (!Pistas.disponible()) { toast("Este celular no puede separar (necesita Android 10 y 64 bits)"); return }
-        if (!Seis.hayModelo(this)) { pedirModelo { separar(s) }; return }
-        VozService.pedir(this, VozService.Pedido(s.id, "s" + s.huella, s.completo, s)); toast("Empezó. Sigue aunque salgas de la app."); pintarCancion()
+        val otras = VozService.cola(this).isNotEmpty(); VozService.pedirVarias(this, listOf(s)); toast(if (otras) "Agregada a la lista de espera." else "Empezó. Sigue aunque salgas de la app."); pintarCancion()
     }
-    private var alBajar: (() -> Unit)? = null; private var dlgModelo: AlertDialog? = null
-    private fun pedirModelo(despues: () -> Unit) {
-        AlertDialog.Builder(this).setTitle("⬇️ Falta el modelo de IA").setMessage("Pesa 136 MB y se descarga una sola vez, solo por WiFi. Después todo funciona sin internet.")
-            .setPositiveButton("Descargar") { _, _ -> alBajar = despues
-                Seis.bajar(applicationContext) { main.post { dlgModelo?.dismiss(); dlgModelo = null; alBajar?.invoke(); alBajar = null } }
-                dlgModelo = AlertDialog.Builder(this).setTitle("⬇️ Modelo de IA").setMessage(Seis.estado).setCancelable(false).setNegativeButton("Cancelar") { _, _ -> Seis.cancelar = Seis.bajando; alBajar = null; dlgModelo = null }.show()
-            }.setNegativeButton("Ahora no", null).show()
-    }
-    private fun alAvanzar() { dlgModelo?.setMessage(Seis.estado) }
-
     fun alAviso(json: String) {
         val o = try { JSONObject(json) } catch (e: Exception) { return }
         val s = abierta; val mia = s != null && (o.optString("clave") == "s" + s.huella || o.optString("clave").drop(1) == s.clave)
         if (o.has("error")) toast("⚠ " + o.optString("error"))
-        if (o.optBoolean("listo")) { cargar(); if (mia) pintarCancion() } else if (o.has("p")) { if (mia && (if (o.optString("clave")[0] == 'p') txtPunteo else txtAvance) == null) pintarCancion(); if (s == null) adaptador.notifyDataSetChanged() } else { if (mia) pintarCancion(); adaptador.notifyDataSetChanged() }
+        if (o.optBoolean("listo")) { cargar(); if (mia) pintarCancion() } else if (o.has("p")) { if (mia && (if (o.optString("clave")[0] == 'p') txtPunteo else txtAvance) == null) pintarCancion(); if (s == null) { pintarPanel(); adaptador.notifyDataSetChanged() } } else { if (mia) pintarCancion(); adaptador.notifyDataSetChanged() }
     }
 
     // ---------------- partituras ----------------
-    private fun tarjetaPartituras(s: Cancion) = tarjeta("🎼 Partituras (XML)").apply {
+    private fun tarjetaPartituras(s: Cancion) = tarjeta("🎼 Partituras (las notas escritas)").apply {
         val mias = hojas.filter { it.huella == s.huella }
         for (p in mias) mas(columna().apply { background = caja(Color.parseColor("#F4F3FC")); setPadding(dp(12), dp(10), dp(12), dp(10))
             addView(texto(p.nombre, 17f, TEXTO, true))
             mas(fila(boton("👁 Ver", MORADO).apply { setOnClickListener { ver(p) } }, boton("MuseScore", Color.parseColor("#E8E4F8"), Color.parseColor("#3C3489")).apply { textSize = 15f; contentDescription = "Abrir con MuseScore"; setOnClickListener { enviar(p, true) } }, boton("Enviar", Color.parseColor("#E8E4F8"), Color.parseColor("#3C3489")).apply { textSize = 15f; setOnClickListener { enviar(p, false) } }), 8) }, 10)
         if (escribiendo == s.huella) mas(texto("⏳ $escribeTxt", 17f, NARANJA, true), 10)
         else if (s.huella in hechas) {
-            mas(texto("✍ Crear partitura de:", 18f, TEXTO, true), 14)
-            mas(fila(boton("🎸 Guitarra", MORADO).apply { contentDescription = "Crear partitura de guitarra"; setOnClickListener { crear(s, 1) } }, boton("🎹 Piano", MORADO).apply { contentDescription = "Crear partitura de piano"; setOnClickListener { crear(s, 2) } }), 8)
-            mas(boton("🎤 Voz y bajo", MORADO).apply { contentDescription = "Crear partitura de voz y bajo"; setOnClickListener { crear(s, 0) } }, 8)
-            mas(texto("Son borradores para corregir. Guitarra y piano traen los acordes escritos arriba. El piano junta teclado, guitarra y otros, para tocar todo el acompañamiento.", 15f, GRIS), 8)
-        } else mas(texto("Separa la canción para poder crear su partitura.", 16f, GRIS), 6)
-        mas(boton("📂 Agregar un archivo XML o MXL", SUAVE, OSCURO).apply { setOnClickListener {
+            mas(texto("✍ La app escucha una pista y escribe sus notas. ¿De cuál la quieres?", 17f, TEXTO, true), 14)
+            fun b(t: String, que: Int) = boton(t, MORADO).apply { contentDescription = "Crear partitura de " + Partituras.QUE[que]; setOnClickListener { crear(s, listOf(que)) } }
+            for (k in 0..4 step 2) mas(fila(b(PISTAS[k], k), b(PISTAS[k + 1], k + 1)), 8)
+            mas(boton("✍ Crear las 6 de una vez", VERDE).apply { setOnClickListener { crear(s, (0..5).toList()) } }, 8)
+            mas(texto("O varias pistas juntas en una sola hoja:", 16f, GRIS), 12)
+            mas(fila(b("🎤 Voz y bajo", 6), b("🎹 Piano", 7)), 6)
+            mas(texto("El piano junta teclado, guitarra y otros. Todas son borradores: la app se equivoca en algunas notas y hay que corregirlas.", 15f, GRIS), 8)
+        } else mas(texto("Primero separa la canción con el botón verde de arriba. Después, aquí la app podrá escribir la partitura de cada pista.", 16f, GRIS), 6)
+        mas(texto("¿Ya tienes la partitura en tu celular, por ejemplo bajada de internet? Agrégala para guardarla junto a esta canción. Sirven los archivos que terminan en .xml o .mxl.", 15f, GRIS), 14)
+        mas(boton("📂 Ya tengo la partitura: agregarla", SUAVE, OSCURO).apply { setOnClickListener {
             try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_XML) } catch (e: Exception) { toast("No pude abrir tus archivos") } } }, 10)
     }
-    private fun crear(s: Cancion, que: Int) {
+    private fun crear(s: Cancion, cuales: List<Int>) {
         if (escribiendo != null) { toast("Espera a que termine la otra partitura"); return }
         escribiendo = s.huella; escribeTxt = "Empezando…"; pintarCancion(); val app = applicationContext
         Thread {
-            var mal: String? = null
-            val decir = { t: String -> main.post { escribeTxt = t; if (abierta == s) pintarCancion() }; Unit }
-            try { if (que == 0) Partituras.crear(app, s, decir) else Partituras.crearVarias(app, s, que == 1, decir) }
-            catch (e: Throwable) { android.util.Log.w("SEPJAT", "Partitura", e); mal = if (e is OutOfMemoryError) "Faltó memoria. Cierra otras apps e intenta otra vez." else e.message ?: "No se pudo" }
-            val p = Partituras.leer(app)
-            main.post { escribiendo = null; hojas = p; if (!isDestroyed) { toast(mal ?: "🎼 Partitura lista"); if (abierta == s) pintarCancion() else filtrar() } }
+            val mal = ArrayList<String>()
+            cuales.forEachIndexed { i, que ->
+                val decir = { t: String -> main.post { escribeTxt = if (cuales.size > 1) "Partitura ${i + 1} de ${cuales.size} (${Partituras.QUE[que]}). $t" else t; if (abierta == s) pintarCancion() }; Unit }
+                try { Partituras.escribir(app, s, que, decir) } catch (e: Throwable) { android.util.Log.w("SEPJAT", "Partitura", e); mal.add(if (e is OutOfMemoryError) "Faltó memoria para ${Partituras.QUE[que]}. Cierra otras apps e intenta otra vez." else e.message ?: "No se pudo") }
+            }
+            val p = Partituras.leer(app); android.util.Log.i("SEPJAT", "ESCRITAS ${cuales.size - mal.size} de ${cuales.size}")
+            main.post { escribiendo = null; hojas = p; if (!isDestroyed) {
+                if (mal.isEmpty()) toast(if (cuales.size > 1) "🎼 ${cuales.size} partituras listas" else "🎼 Partitura lista") else AlertDialog.Builder(this).setTitle(if (cuales.size > 1) "🎼 Listas ${cuales.size - mal.size} de ${cuales.size}" else "No se pudo escribir").setMessage(mal.joinToString("\n\n")).setPositiveButton("Entendido", null).show()
+                if (abierta == s) pintarCancion() else filtrar() } }
         }.start()
     }
     override fun onActivityResult(q: Int, r: Int, i: Intent?) {
@@ -387,7 +430,7 @@ class MainActivity : Activity() {
         else {
             mas(texto("✔ Lista para Tablaturas JAT", 16f, VERDE, true), 4)
             if (e != null) { txtPunteo = texto(VozService.texto("p" + s.clave), 17f, NARANJA, true); mas(txtPunteo!!, 8) }
-            mas(if (e != null) boton("✖ Detener punteo y rasgueo", NARANJA).apply { setOnClickListener { VozService.cancelarClave("p" + s.clave); pintarCancion() } }
+            mas(if (e != null) boton("✖ Detener punteo y rasgueo", NARANJA).apply { setOnClickListener { VozService.cancelarClave(this@MainActivity, "p" + s.clave); pintarCancion() } }
                 else if (VozService.buscar(this@MainActivity, "p" + s.clave) != null) boton("🎼 Escuchar punteo y rasgueo", Color.parseColor("#E8E4F8"), Color.parseColor("#3C3489")).apply { setOnClickListener { mezcla?.pausar(); Revision(this@MainActivity, s).mostrar() } }
                 else boton("Separar punteo y rasgueo", MORADO).apply { setOnClickListener { pedirPunteo(s) } }, 10)
         }

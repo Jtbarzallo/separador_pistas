@@ -54,8 +54,7 @@ for _ in range(2):
         if n.get('resource-id', '').endswith('permission_allow_button'):
             b = list(map(int, re.findall(r'\d+', n.get('bounds')))); sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); break
 time.sleep(2); foto('1_canciones'); tx = ' '.join(n.get('text', '') for n in nodos()); ok('Himno a la alegría' in tx and tx.count('Canción de JAT 8D') == 1 and tx.count('Sin separar') == 2, 'salen las canciones y no los audios de WhatsApp')
-toca('Himno a la alegría'); foto('2_sin_separar'); toca('Separar en 6 pistas'); ok(bool(halla('136 MB')), 'pide permiso antes de bajar el modelo'); foto('3_modelo'); toca('Descargar'); time.sleep(2); ok(bool(halla('Conéctate a WiFi')), 'sin WiFi no baja nada'); toca('Cancelar')
-sh('svc wifi enable'); time.sleep(15); toca('Separar en 6 pistas'); toca('Descargar'); time.sleep(3); foto('4_bajando'); ok(espera(lambda: halla('Detener'), 240), 'baja el modelo por WiFi y empieza sola'); sh('svc wifi disable; svc data disable')
+toca('Himno a la alegría'); foto('2_sin_separar'); toca('Separar en 6 pistas'); ok(espera(lambda: halla('Detener'), 60), 'empieza sin bajar nada')
 ok(espera(lambda: logs('pedazo 3 de'), 240), 'separa sin internet'); foto('5_separando'); toca('Detener'); time.sleep(20); n1 = logs('pedazo')[-1]
 toca('Separar en 6 pistas'); sh('input keyevent HOME'); ok(espera(lambda: logs('SEPARADA'), 600), 'se detiene, sigue y termina con la app en segundo plano: ' + ' '.join(logs('SEPARADA')[-1:])[-80:])
 ok(not logs('pedazo 1 de')[1:], 'no empezó de nuevo'); sh(f'am start -n {P}/.MainActivity'); time.sleep(4); foto('6_pistas'); ok(all(halla(t) for t in ('Voz', 'Batería', 'Teclado', 'Otros')), 'muestra las seis pistas')
@@ -133,6 +132,23 @@ else: print(sh('content query --uri content://media/external/audio/media --proje
 toca('Arpegios'); toca('Separar en 6 pistas'); ok(espera(lambda: logs('SEPARADA Arpegios'), 300), 'separa la canción de guitarra'); time.sleep(4)
 import json; V = {tuple(v) for v in json.load(open('pruebas/arpegios.json'))}; toca('Crear partitura de guitarra', 6); ok(espera(lambda: logs('PARTITURA (guitarra)'), 120), 'partitura de guitarra: ' + ' '.join(logs('PARTITURA (guitarra)')[-1:])[-90:]); time.sleep(3); r3, F3, a3 = hoja(busca('(guitarra)')); ok(len(F3 & V) >= .85 * len(V), f'guitarra: {len(F3 & V)} de {len(V)} notas en su lugar exacto, sobran {len(F3 - V)}'); ok(a3[:4] == ['Am', 'F', 'C', 'G'], f'acordes: {a3}')
 arriba(); n0 = len(logs('PARTITURA DIBUJADA')); foto('23_lista'); toca('👁 Ver', 4); ok(espera(lambda: len(logs('PARTITURA DIBUJADA')) > n0, 60), 'se ve la de guitarra'); time.sleep(2); foto('24_guitarra'); toca('Cerrar partitura')
+# las seis partituras de una vez
+toca('Volver a la lista'); toca('Himno a la alegría'); toca('Crear las 6 de una vez', 7); time.sleep(2); foto('25_seis'); ok(espera(lambda: logs('ESCRITAS'), 400), 'escribe las seis: ' + ' '.join(logs('ESCRITAS')[-1:])[-30:]); time.sleep(3); foto('26_seis_listas')
+z = sh('ls /sdcard/Download/SeparadorJAT/Partituras/'); print(z); ok('(batería)' in z and '(voz)' in z and '(bajo)' in z, 'hay hoja de voz, bajo y batería'); adb('pull', '/sdcard/Download/SeparadorJAT/Partituras/' + busca('(batería)'), 'capturas/bateria.mxl')
+for t in ('Entendido',):
+    if halla(t): toca(t)
+# varias canciones: se marcan, Android mata la app a la mitad y la lista sigue
+sh('input keyevent 4'); time.sleep(1); sh(f'am force-stop {P}')
+for k in (1, 2, 3): sp.run(f'ffmpeg -v error -y -ss {k * 3} -i pruebas/alegria.mp3 -t {11 + k} -metadata title="Lote {k}" -metadata artist="Prueba" -b:a 96k /tmp/lote{k}.mp3', shell=True, check=True); adb('push', f'/tmp/lote{k}.mp3', '/sdcard/Music/')
+for _ in range(8):
+    escanea(); time.sleep(5); sh(f'am force-stop {P}'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4)
+    if sh('content query --uri content://media/external/audio/media --projection title').count('Lote') == 3: break
+n0 = len(logs('SEPARADA')); foto('27_lista'); toca('Elegir varias'); time.sleep(1); toca('Marcar todas'); time.sleep(1); foto('28_elegir'); ok(bool(halla('Separar 3 canciones')), 'marca solo las que faltan'); toca('Separar 3 canciones'); time.sleep(2); foto('29_bateria'); ok(bool(halla('Que no se detenga')), 'explica cómo evitar que se cierre de noche'); toca('Ahora no'); time.sleep(3); foto('30_panel'); ok(bool(halla('de 3:')), 'dice en qué canción va')
+sh('input keyevent HOME'); ok(espera(lambda: len(logs('SEPARADA')) == n0 + 1, 300), 'termina la primera'); time.sleep(3); adb('root'); time.sleep(4); pid = sh(f'pidof {P}').strip(); sh(f'kill -9 {pid}'); time.sleep(1); print('mató', pid)
+solo = espera(lambda: len(logs('SEPARADA')) == n0 + 2, 90); print('Android la reabrió sola:', solo); print(chr(10).join(logs('Servicio')[-2:]))
+if not solo: sh(f'am start -W -n {P}/.MainActivity')
+ok(espera(lambda: len(logs('SEPARADA')) == n0 + 3, 300), 'aunque Android la mate, termina las tres'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4); foto('31_listas'); ok(not halla('Detener la lista'), 'al terminar se quita el aviso')
+toca('Más opciones'); time.sleep(1); toca('Por qué se cerró'); time.sleep(1); foto('32_porque'); ok(bool(halla('Entendido')) and '•' in ' '.join(n.get('text', '') for n in nodos()), 'dice por qué se cerró'); toca('Entendido')
 sh(f'monkey -p {P} --throttle 60 --pct-syskeys 0 --pct-appswitch 0 -s 7 1200', t=300); time.sleep(2)
 log = adb('logcat', '-d'); open('capturas/log.txt', 'w').write('\n'.join(l for l in log.splitlines() if 'SEPJAT' in l or 'AndroidRuntime' in l or 'chromium' in l or P in l)[-60000:])
 ok(f'Process: {P}' not in log and f'ANR in {P}' not in log, '1200 toques al azar: no se cierra'); L.close(); sys.exit(1 if mal else 0)

@@ -11,6 +11,8 @@ Revisar esta lista antes de cada cambio y agregar aquí cada mejora nueva.
 - [x] 2026-12-24: 🌊 onda con lupa, imán, nota a nota, repetir y varias partes marcadas en Punteo / Rasgueo
 - [x] 2026-12-24: 🎸🎹 partitura de guitarra y de piano, con los acordes escritos
 
+- [x] 2026-12-25: ⚡ motor más rápido y con menos memoria; 📋 elegir varias y lista de espera que no se pierde; 🥁 partitura de cada pista, batería incluida; textos que explican para qué es cada botón
+
 ## Pendientes
 - [ ] 🎼 Partitura solo del punteo (con la pista de punteo ya separada)
 - [ ] 🐢 Partitura fácil: solo la melodía y los acordes, para tocar rápido
@@ -21,8 +23,10 @@ Revisar esta lista antes de cada cambio y agregar aquí cada mejora nueva.
 - [ ] 🎼 Ideas 6 y 7: separar pasando por las notas y los acordes (sirve también para Tablaturas JAT)
 
 ## Propuestas de Claude (24 dic 2026, falta que Jorge elija)
-- [ ] 🎹 Partitura también de teclado y guitarra (varias notas a la vez, con Basic Pitch, el de Tablaturas)
-- [ ] 🥁 Partitura de batería (bombo, caja y platillos)
 - [ ] ▶ Seguir la partitura con una línea mientras suena la canción
 - [ ] 📝 Escribir la letra debajo de las notas de la voz
 - [ ] 💾 Guardar una mezcla (por ejemplo, sin voz) como canción
+
+## Propuestas de Claude (25 dic 2026)
+- [ ] ⚡ Llevar el motor rápido a JAT 8D (en su propio chat)
+- [ ] 💾 Guardar una pista suelta como canción de audio (por ejemplo, solo la voz)

@@ -20,10 +20,13 @@ public final class Notas {
     /** Nota en la partitura, medida en semicorcheas. */
     public static final class Figura { public int ini, dur, midi; public int[] mas = {}; Figura(int i, int d, int m) { ini = i; dur = d; midi = m; } }      // mas: las otras notas que suenan junto con midi
     public static final class Parte {
-        final String nombre; final boolean grave; final List<Figura> notas; List<Figura> abajo; int sonido; boolean guitarra; String[] acordes = {};
+        String nombre; final boolean grave; final List<Figura> notas; List<Figura> abajo; int sonido; boolean guitarra, bateria; String[] acordes = {};
         public Parte(String n, boolean g, List<Figura> f) { nombre = n; grave = g; notas = f; sonido = g ? 34 : 54; }
         /** Guitarra: un pentagrama, escrito una octava arriba como se acostumbra. */
         public static Parte guitarra(List<Figura> f, String[] ac) { Parte p = new Parte("Guitarra", false, f); p.guitarra = true; p.sonido = 26; p.acordes = ac; return p; }
+        /** La misma parte con otro nombre (teclado, otros). */
+        public Parte con(String n) { nombre = n; return this; }
+        public static Parte bateria(List<Figura> f) { Parte p = new Parte("Batería", false, f); p.bateria = true; p.sonido = 1; return p; }
         /** Piano: mano derecha y mano izquierda. */
         public static Parte piano(List<Figura> der, List<Figura> izq, String[] ac) { Parte p = new Parte("Piano", false, der); p.abajo = izq; p.sonido = 1; p.acordes = ac; return p; }
     }
@@ -172,7 +175,7 @@ public final class Notas {
         double ini = 1e9; if (!bajo.isEmpty()) ini = lugar(bajo.get(0).ini, b); if (!voz.isEmpty()) ini = Math.min(ini, lugar(voz.get(0).ini, b));
         return ini < m - 0.15 ? m - 4 : m;                                       // lo que entra antes va en un compás de anticipo, no se pierde
     }
-    private static double lugar(double t, double[] b) {
+    static double lugar(double t, double[] b) {
         int i = Arrays.binarySearch(b, t); if (i >= 0) return i; i = Math.max(0, Math.min(b.length - 2, -i - 2)); return i + (t - b[i]) / (b[i + 1] - b[i]);
     }
 
@@ -238,6 +241,7 @@ public final class Notas {
     }
 
     // ------------------------------------------------------------------ partitura
+    private static final int[] GOLPE = {36, 38, 42};
     private static final int[] VAL = {16, 12, 8, 6, 4, 3, 2, 1};
     private static final String[] TIPO = {"whole", "half", "half", "quarter", "quarter", "eighth", "eighth", "16th"};
     private static final boolean[] PUNTO = {false, true, false, true, false, true, false, false};
@@ -247,7 +251,7 @@ public final class Notas {
 
     /** Armadura (-6 bemoles … 6 sostenidos) que mejor calza con todas las notas. */
     static int armadura(List<Parte> ps) {
-        double[] h = new double[12]; for (Parte p : ps) for (List<Figura> l : pentagramas(p)) for (Figura f : l) { h[((f.midi % 12) + 12) % 12] += f.dur; for (int q : f.mas) h[q % 12] += f.dur; }
+        double[] h = new double[12]; for (Parte p : ps) if (!p.bateria) for (List<Figura> l : pentagramas(p)) for (Figura f : l) { h[((f.midi % 12) + 12) % 12] += f.dur; for (int q : f.mas) h[q % 12] += f.dur; }
         int m = 0; double mv = -1;
         for (int k = 0; k <= 6; k++) for (int s = -1; s <= 1; s += 2) { int do_ = ((s * k * 7) % 12 + 12) % 12; double v = 0; for (int g : new int[]{0, 2, 4, 5, 7, 9, 11}) v += h[(do_ + g) % 12]; if (v > mv * 1.001) { mv = v; m = s * k; } }
         return m;
@@ -256,17 +260,22 @@ public final class Notas {
     public static String xml(String titulo, double bpm, List<Parte> ps) {
         int fin = 16; for (Parte p : ps) for (List<Figura> l : pentagramas(p)) for (Figura f : l) fin = Math.max(fin, f.ini + f.dur); int comp = (fin + 15) / 16, arm = armadura(ps);
         StringBuilder s = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 3.1 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n<score-partwise version=\"3.1\">\n<work><work-title>").append(esc(titulo)).append("</work-title></work>\n<identification><encoding><software>Separador de Pistas JAT</software></encoding></identification>\n<part-list>\n");
-        for (int i = 0; i < ps.size(); i++) s.append("<score-part id=\"P").append(i + 1).append("\"><part-name>").append(esc(ps.get(i).nombre)).append("</part-name><score-instrument id=\"P").append(i + 1).append("-I1\"><instrument-name>").append(esc(ps.get(i).nombre)).append("</instrument-name></score-instrument><midi-instrument id=\"P").append(i + 1).append("-I1\"><midi-channel>").append(i + 1).append("</midi-channel><midi-program>").append(ps.get(i).sonido).append("</midi-program></midi-instrument></score-part>\n");
+        for (int i = 0; i < ps.size(); i++) if (ps.get(i).bateria) {
+            String id = "P" + (i + 1); s.append("<score-part id=\"").append(id).append("\"><part-name>Batería</part-name>");
+            for (int k = 0; k < 3; k++) s.append("<score-instrument id=\"").append(id).append("-I").append(GOLPE[k] + 1).append("\"><instrument-name>").append(new String[]{"Bombo", "Caja", "Platillo"}[k]).append("</instrument-name></score-instrument>");
+            for (int m : GOLPE) s.append("<midi-instrument id=\"").append(id).append("-I").append(m + 1).append("\"><midi-channel>10</midi-channel><midi-program>1</midi-program><midi-unpitched>").append(m + 1).append("</midi-unpitched></midi-instrument>");
+            s.append("</score-part>\n");
+        } else s.append("<score-part id=\"P").append(i + 1).append("\"><part-name>").append(esc(ps.get(i).nombre)).append("</part-name><score-instrument id=\"P").append(i + 1).append("-I1\"><instrument-name>").append(esc(ps.get(i).nombre)).append("</instrument-name></score-instrument><midi-instrument id=\"P").append(i + 1).append("-I1\"><midi-channel>").append(i + 1).append("</midi-channel><midi-program>").append(ps.get(i).sonido).append("</midi-program></midi-instrument></score-part>\n");
         s.append("</part-list>\n");
         for (int i = 0; i < ps.size(); i++) {
             Parte p = ps.get(i); s.append("<part id=\"P").append(i + 1).append("\">\n");
             for (int c = 0; c < comp; c++) {
                 s.append("<measure number=\"").append(c + 1).append("\">\n");
                 if (c == 0) {
-                    s.append("<attributes><divisions>4</divisions><key><fifths>").append(arm).append("</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time>").append(p.abajo != null ? "<staves>2</staves><clef number=\"1\"><sign>G</sign><line>2</line></clef><clef number=\"2\"><sign>F</sign><line>4</line>" : "<clef><sign>").append(p.abajo != null ? "" : p.guitarra ? "G</sign><line>2</line><clef-octave-change>-1</clef-octave-change>" : p.grave ? "F</sign><line>4</line><clef-octave-change>-1</clef-octave-change>" : "G</sign><line>2</line>").append("</clef></attributes>\n");
+                    s.append("<attributes><divisions>4</divisions><key><fifths>").append(arm).append("</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time>").append(p.abajo != null ? "<staves>2</staves><clef number=\"1\"><sign>G</sign><line>2</line></clef><clef number=\"2\"><sign>F</sign><line>4</line>" : "<clef><sign>").append(p.abajo != null ? "" : p.bateria ? "percussion</sign><line>2</line>" : p.guitarra ? "G</sign><line>2</line><clef-octave-change>-1</clef-octave-change>" : p.grave ? "F</sign><line>4</line><clef-octave-change>-1</clef-octave-change>" : "G</sign><line>2</line>").append("</clef></attributes>\n");
                     if (i == 0) s.append("<direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>").append(Math.round(bpm)).append("</per-minute></metronome></direction-type><sound tempo=\"").append(Math.round(bpm)).append("\"/></direction>\n");
                 }
-                compas(s, p.notas, c, arm, p.abajo == null ? 0 : 1, p.acordes);
+                compas(s, p.notas, c, arm, p.bateria ? -1 - i : p.abajo == null ? 0 : 1, p.acordes);
                 if (p.abajo != null) { s.append("<backup><duration>16</duration></backup>\n"); compas(s, p.abajo, c, arm, 2, new String[0]); }
                 s.append("</measure>\n");
             }
@@ -295,7 +304,7 @@ public final class Notas {
 
     /** Escribe una duración con figuras que existan, ligadas entre sí. */
     private static void trozos(StringBuilder s, int pos, int largo, Figura f, int van, int total, int arm, int pent) {
-        String voz = "<voice>" + (pent == 2 ? 5 : 1) + "</voice>", donde = pent == 0 ? "" : "<staff>" + pent + "</staff>";
+        String voz = "<voice>" + (pent == 2 ? 5 : 1) + "</voice>", donde = pent <= 0 ? "" : "<staff>" + pent + "</staff>";
         if (f == null && pos == 0 && largo == 16) { s.append("<note><rest measure=\"yes\"/><duration>16</duration>").append(voz).append(donde).append("</note>\n"); return; }
         while (largo > 0) {
             int cabe = pos % 4 != 0 ? 4 - pos % 4 : f == null && pos % 8 == 4 ? 4 : 16, v = 0; while (VAL[v] > largo || VAL[v] > cabe) v++;
@@ -303,10 +312,11 @@ public final class Notas {
             for (int q = -1; q < (f == null ? 0 : f.mas.length); q++) {
                 s.append("<note>");
                 if (f == null) s.append("<rest/>");
-                else { int midi = q < 0 ? f.midi : f.mas[q]; if (q >= 0) s.append("<chord/>"); String n = (arm < 0 ? BEM : SOS)[((midi % 12) + 12) % 12]; s.append("<pitch><step>").append(n.charAt(0)).append("</step>"); if (n.length() > 1) s.append("<alter>").append(n.charAt(1) == '#' ? 1 : -1).append("</alter>"); s.append("<octave>").append(midi / 12 - 1).append("</octave></pitch>"); }
+                else { int midi = q < 0 ? f.midi : f.mas[q]; if (q >= 0) s.append("<chord/>"); if (pent < 0) { s.append("<unpitched><display-step>").append(midi == 36 ? 'F' : midi == 38 ? 'C' : 'G').append("</display-step><display-octave>").append(midi == 36 ? 4 : 5).append("</display-octave></unpitched>"); } else { String n = (arm < 0 ? BEM : SOS)[((midi % 12) + 12) % 12]; s.append("<pitch><step>").append(n.charAt(0)).append("</step>"); if (n.length() > 1) s.append("<alter>").append(n.charAt(1) == '#' ? 1 : -1).append("</alter>"); s.append("<octave>").append(midi / 12 - 1).append("</octave></pitch>"); } }
                 s.append("<duration>").append(VAL[v]).append("</duration>");
+                if (f != null && pent < 0) s.append("<instrument id=\"P").append(-pent).append("-I").append((q < 0 ? f.midi : f.mas[q]) + 1).append("\"/>");
                 if (viene) s.append("<tie type=\"stop\"/>"); if (sigue) s.append("<tie type=\"start\"/>");
-                s.append(voz).append("<type>").append(TIPO[v]).append("</type>"); if (PUNTO[v]) s.append("<dot/>"); s.append(donde);
+                s.append(voz).append("<type>").append(TIPO[v]).append("</type>"); if (PUNTO[v]) s.append("<dot/>"); s.append(donde); if (f != null && pent < 0 && (q < 0 ? f.midi : f.mas[q]) == 42) s.append("<notehead>x</notehead>");
                 if (viene || sigue) { s.append("<notations>"); if (viene) s.append("<tied type=\"stop\"/>"); if (sigue) s.append("<tied type=\"start\"/>"); s.append("</notations>"); }
                 s.append("</note>\n");
             }
@@ -326,7 +336,7 @@ public final class Notas {
         return b.toByteArray();
     }
 
-    private static void fft(double[] re, double[] im) {
+    static void fft(double[] re, double[] im) {
         int n = re.length;
         for (int i = 1, j = 0; i < n; i++) { int b = n >> 1; for (; (j & b) != 0; b >>= 1) j ^= b; j ^= b; if (i < j) { double t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
         for (int l = 2; l <= n; l <<= 1) { double a = -2 * Math.PI / l, wr = Math.cos(a), wi = Math.sin(a);

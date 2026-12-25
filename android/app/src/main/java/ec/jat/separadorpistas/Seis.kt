@@ -11,8 +11,6 @@ import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.PowerManager
 import android.os.Process
@@ -22,77 +20,44 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.nio.channels.FileChannel
-import java.security.MessageDigest
 
 /**
  * Separa cada canción en seis pistas dentro del celular, sin internet (HT-Demucs 6). Es el mismo motor y el mismo formato de JAT 8D: las dos apps comparten las canciones separadas.
  * Trabaja de a una canción y por pedazos de 7,8 s, y anota dónde va: si se interrumpe, sigue desde ahí.
  */
 object Seis {
-    private const val URL_MODELO = "https://github.com/Jtbarzallo/reproductor-de-m-sica-claude/releases/download/modelo-guitarra/guitarra_htdemucs6s_fp16.onnx"
-    private const val TAM = 136428532L
-    private const val SHA = "7ce55792e2231c93fbf92de95f5fd5b3a5e6c89f7db690dfd693e8f1dce56869"
-    private const val N = 343980; private const val ENCIMA = N / 4; private const val PASO = N - ENCIMA
+    /** Motor rápido (dic 2026): el mismo Demucs, con la transformada de Fourier rápida y la atención por partes (herramientas/). Viene dentro de la app. */
+    private const val TAM = 63386884L
+    private const val N = 343980; private const val ENCIMA = N / 8; private const val PASO = N - ENCIMA
     /** Orden del modelo (batería, bajo, otros, voz, guitarra, piano) → el nuestro (voz, bajo, batería, teclado, guitarra, otros). */
     private val DE = intArrayOf(3, 1, 0, 5, 4, 2)
 
     @Volatile var estado = ""; private set            // lo que se muestra
     @Volatile var trabajando = false; private set
-    @Volatile var bajando = false; private set
     @Volatile var cancelar = false
-    @Volatile var alCambiar: (() -> Unit)? = null
     @Volatile var alAvanzar: ((Double, String) -> Unit)? = null
     @Volatile private var parte = 0.0
-    private fun decir(t: String) { estado = t; alAvanzar?.invoke(parte, t); alCambiar?.invoke() }
+    private fun decir(t: String) { estado = t; alAvanzar?.invoke(parte, t) }
 
-    private fun modelo(ctx: Context) = File(File(ctx.filesDir, "modelos").apply { mkdirs() }, "guitarra_htdemucs6s.onnx")      // el que ya habías bajado para la guitarra sirve
-    fun hayModelo(ctx: Context) = modelo(ctx).length() == TAM
+    /** El motor necesita estar suelto en la memoria: se saca de la app una sola vez (y se borra el anterior, de 136 MB). */
+    @Synchronized private fun modelo(ctx: Context): File {
+        val d = File(ctx.filesDir, "modelos").apply { mkdirs() }; val f = File(d, "seis_v2.onnx"); if (f.length() == TAM) return f
+        decir("Preparando el motor (solo la primera vez)…"); d.listFiles()?.forEach { it.delete() }
+        val t = File(d, "nuevo.tmp"); ctx.assets.open("seis.onnx").use { e -> FileOutputStream(t).use { e.copyTo(it, 1 shl 20) } }
+        if (t.length() != TAM || !t.renameTo(f)) throw java.io.IOException("no se pudo preparar el motor"); return f
+    }
     private fun taller(ctx: Context) = File(ctx.noBackupFilesDir, "taller").apply { mkdirs() }
-    fun minutosUltima(ctx: Context) = ctx.getSharedPreferences("separador", Context.MODE_PRIVATE).getInt("minutos", 0)
+    fun minutosUltima(ctx: Context) = ctx.getSharedPreferences("separador", Context.MODE_PRIVATE).getInt("minutos2", 0)
     fun falladas(ctx: Context): Set<String> = ctx.getSharedPreferences("separador", Context.MODE_PRIVATE).getStringSet("falladas", null) ?: emptySet()
-
-    fun hayWifi(ctx: Context): Boolean {
-        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        return cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
-    }
-
-    /** Solo con el botón y solo por WiFi. Si el WiFi se va a la mitad, se detiene. */
-    fun bajar(ctx: Context, listo: () -> Unit) {
-        if (bajando || hayModelo(ctx)) return
-        if (!hayWifi(ctx)) { decir("Conéctate a WiFi para descargar el modelo. Nunca uso tus datos móviles."); return }
-        bajando = true; cancelar = false; decir("Descargando el modelo: 0 %")
-        Thread {
-            val tmp = File(modelo(ctx).path + ".bajando")
-            try {
-                val c = URL(URL_MODELO).openConnection() as HttpURLConnection; c.connectTimeout = 15000; c.readTimeout = 30000
-                if (c.responseCode != 200) throw java.io.IOException("servidor ${c.responseCode}")
-                val md = MessageDigest.getInstance("SHA-256"); var van = 0L; var ult = 0L
-                c.inputStream.use { e -> FileOutputStream(tmp).use { s ->
-                    val b = ByteArray(1 shl 16)
-                    while (true) {
-                        if (cancelar) throw InterruptedException()
-                        val k = e.read(b); if (k < 0) break
-                        s.write(b, 0, k); md.update(b, 0, k); van += k
-                        if (van - ult > 1_500_000) { ult = van; if (!hayWifi(ctx)) throw java.io.IOException("sin WiFi"); decir("Descargando el modelo: ${van * 100 / TAM} % de 136 MB") }
-                    }
-                } }
-                if (van != TAM || md.digest().joinToString("") { "%02x".format(it) } != SHA) throw java.io.IOException("incompleto")
-                tmp.renameTo(modelo(ctx)); decir("✔ Modelo listo. Ya puedes separar sin internet."); listo()
-            } catch (e: InterruptedException) { decir("Descarga cancelada.") }
-            catch (e: Exception) { android.util.Log.w("SEPJAT", "Modelo", e); decir("No se pudo descargar. Revisa el WiFi e intenta otra vez.") }
-            finally { tmp.delete(); bajando = false; cancelar = false; alCambiar?.invoke() }
-        }.start()
-    }
 
     /** Avance guardado de la canción a medias (0 si no es esa). */
     private fun avance(ctx: Context): JSONObject = try { JSONObject(File(taller(ctx), "avance.json").readText()) } catch (e: Exception) { JSONObject() }
     fun aMedias(ctx: Context): String = avance(ctx).optString("clave")
+    fun pedazo(ctx: Context, huella: String): Long = avance(ctx).let { if (it.optString("clave") == huella) it.optLong("pedazo") else 0 }
     private fun limpiar(ctx: Context) { taller(ctx).listFiles()?.forEach { it.delete() } }
 
     /**
@@ -102,18 +67,18 @@ object Seis {
     fun separar(ctx: Context, s: MainActivity.Cancion, hilos: Int, sigue: () -> Boolean): Boolean {
         synchronized(this) { if (trabajando) return false; trabajando = true }
         cancelar = false; parte = 0.0
-        Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+        Process.setThreadPriority(5)       // cede el paso, pero sin mandarlo a los núcleos lentos (eso hace la prioridad 10)
         val luz = (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jat:seis").apply { acquire(3 * 3600_000L) }
         val dir = taller(ctx); val gui = File(dir, "guitarra.s16"); val crudo = File(dir, "crudo.f32"); val seis = File(dir, "seis.s16"); val cola = File(dir, "cola.f32")
         var ses: OrtSession? = null
         try {
             if (ctx.filesDir.usableSpace < 1_000_000_000L) { decir("Falta espacio: deja al menos 1 GB libre."); return false }
             var a = avance(ctx)
-            if (a.optString("clave") != s.huella || !crudo.exists()) {
+            if (a.optString("clave") != s.huella || a.optInt("v") != 2 || !crudo.exists()) {
                 limpiar(ctx); decir("Leyendo \"${s.titulo}\"…")
                 val (cuadros, sr) = decodificar(ctx, ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, s.id), crudo)
                 if (cuadros < 1000) throw Exception("canción vacía")
-                a = JSONObject().put("clave", s.huella).put("cuadros", cuadros).put("sr", sr).put("pedazo", 0).put("ms", 0)
+                a = JSONObject().put("v", 2).put("clave", s.huella).put("cuadros", cuadros).put("sr", sr).put("pedazo", 0).put("ms", 0)
                 File(dir, "avance.json").writeText(a.toString())
             }
             val cuadros = a.getLong("cuadros"); val sr = a.getInt("sr"); val n = cuadros * Pistas.SR / sr
@@ -139,7 +104,7 @@ object Seis {
                         val env = OrtEnvironment.getEnvironment()
                         if (ses == null) {
                             decir("Preparando el modelo…")
-                            // sin optimizaciones ni reserva: así usa ~1,1 GB (optimizado pide más de 6)
+                            // sin optimizaciones ni reserva: así el motor nuevo usa ~0,4 GB (el anterior, ~0,9)
                             ses = env.createSession(modelo(ctx).path, OrtSession.SessionOptions().apply {
                                 setIntraOpNumThreads(hilos); setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT); setCPUArenaAllocator(false); setMemoryPatternOptimization(false) })
                         }
@@ -179,17 +144,17 @@ object Seis {
             val m4a = File(dir, "listo.m4a"); escribir(seis, m4a)
             Pistas.hacerLugar(ctx, m4a.length()); Pistas.guardar(ctx, s.huella, s.titulo, m4a)
             try { guardarGuitarra(ctx, s, gui) } catch (e: Exception) { android.util.Log.w("SEPJAT", "Guitarra", e) }
-            ctx.getSharedPreferences("separador", Context.MODE_PRIVATE).edit().putInt("minutos", Math.ceil(ms / 60000.0).toInt()).apply()
+            ctx.getSharedPreferences("separador", Context.MODE_PRIVATE).edit().putInt("minutos2", Math.ceil(ms / 60000.0).toInt()).apply()
             android.util.Log.i("SEPJAT", "SEPARADA ${s.titulo}: ${n / Pistas.SR} s de música en ${ms / 1000} s, ${m4a.length() / 1000} KB")
             limpiar(ctx); decir("✔ Lista: \"${s.titulo}\""); return true
         } catch (e: InterruptedException) { limpiar(ctx); decir("Detenido."); return false
         } catch (e: Throwable) {
             android.util.Log.w("SEPJAT", "Separar ${s.titulo}", e); limpiar(ctx)
             val sp = ctx.getSharedPreferences("separador", Context.MODE_PRIVATE); sp.edit().putStringSet("falladas", falladas(ctx) + s.huella).apply()
-            decir(if (e is OutOfMemoryError) "Faltó memoria. Cierra otras apps e intenta otra vez." else "No se pudo separar \"${s.titulo}\". Sigue sonando en modo rápido."); return false
+            decir(if (e is OutOfMemoryError) "Faltó memoria. Cierra otras apps e intenta otra vez." else "No se pudo separar \"${s.titulo}\"."); return false
         } finally {
             try { ses?.close() } catch (e: Exception) {}
-            luz.release(); trabajando = false; cancelar = false; alCambiar?.invoke()
+            luz.release(); trabajando = false; cancelar = false
         }
     }
 

@@ -75,15 +75,46 @@ class VozService : Service() {
         }
         fun texto(clave: String) = espera(clave) ?: estados[clave]?.let { val p = (it.optDouble("p", 0.0) * 100).toInt(); it.optString("txt").let { t -> if ('%' in t || p == 0) t else "$t $p %" } } ?: ""
 
-        fun pedir(ctx: Context, p: Pedido) {
-            if (estados.containsKey(p.clave)) return
+        // ---- 📋 la lista de espera queda guardada: si Android cierra la app, sigue donde quedó
+        private fun pc(ctx: Context) = ctx.getSharedPreferences("cola", Context.MODE_PRIVATE)
+        @Synchronized fun cola(ctx: Context): List<MainActivity.Cancion> = try { org.json.JSONArray(pc(ctx).getString("cola", "[]")).let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { MainActivity.Cancion(it.getLong("i"), it.getString("t"), it.getString("a"), it.getString("c"), it.getString("h")) } } } catch (e: Exception) { emptyList() }
+        @Synchronized private fun guardarCola(ctx: Context, l: List<MainActivity.Cancion>) {
+            val a = org.json.JSONArray(); l.forEach { a.put(JSONObject().put("i", it.id).put("t", it.titulo).put("a", it.artista).put("c", it.clave).put("h", it.huella)) }
+            pc(ctx).edit().putString("cola", a.toString()).commit(); Noche.vigilar(ctx, l.isNotEmpty())
+        }
+        @Synchronized fun quitar(ctx: Context, huella: String) = guardarCola(ctx, cola(ctx).filter { it.huella != huella })
+        /** Cuántas se pidieron en esta tanda (para decir "3 de 20"). */
+        fun total(ctx: Context) = pc(ctx).getInt("total", 0)
+        /** Por qué no se pudo separar esa canción (o null). */
+        fun motivo(ctx: Context, huella: String): String? = pc(ctx).getString("mal_$huella", null)
+        private fun anotar(ctx: Context, huella: String, m: String?) = pc(ctx).edit().apply { if (m == null) remove("mal_$huella") else putString("mal_$huella", m) }.apply()
+
+        fun pedirVarias(ctx: Context, cs: List<MainActivity.Cancion>) {
+            val antes = cola(ctx); val nuevas = cs.filter { c -> antes.none { it.huella == c.huella } }
+            pc(ctx).edit().putInt("total", (if (antes.isEmpty()) 0 else total(ctx)) + nuevas.size).remove("intento").apply()
+            nuevas.forEach { anotar(ctx, it.huella, null) }
+            guardarCola(ctx, antes + nuevas); retomar(ctx)
+        }
+        /** Sigue con lo que quedó pendiente. */
+        fun retomar(ctx: Context) {
+            val l = cola(ctx).filter { "s" + it.huella !in estados }; if (l.isEmpty()) return
+            l.forEach { encolar(Pedido(it.id, "s" + it.huella, it.completo, it)) }; arrancar(ctx)
+        }
+        fun olvidar() { synchronized(filas) { filas[0].cola.clear() }; estados.keys.filter { it[0] == 's' }.forEach { estados.remove(it) } }
+        fun detenerTodo(ctx: Context) { cola(ctx).reversed().forEach { cancelarClave(ctx, "s" + it.huella) } }
+
+        fun pedir(ctx: Context, p: Pedido) { if (estados.containsKey(p.clave)) return; encolar(p); arrancar(ctx) }
+        private fun encolar(p: Pedido) {
             estados[p.clave] = JSONObject().put("p", 0.0).put("txt", "En espera…").put("titulo", p.titulo)
             synchronized(filas) { fila(p.clave).cola.add(p) }
+        }
+        private fun arrancar(ctx: Context) {
             val i = Intent(ctx, VozService::class.java)
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         }
 
-        fun cancelarClave(clave: String) {
+        fun cancelarClave(ctx: Context, clave: String) {
+            if (clave[0] == 's') quitar(ctx, clave.drop(1))
             fila(clave).cola.removeAll { it.clave == clave }
             cancelados.add(clave)
             if (estados.remove(clave) != null) avisar(JSONObject().put("clave", clave).put("cancelado", true))
@@ -150,16 +181,17 @@ class VozService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         crearCanal()
         val n = notif("Separando la canción…", -1.0)
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        else startForeground(NOTIF, n)
         ultimo = startId
+        try { if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(NOTIF, n) }
+        catch (e: Exception) { android.util.Log.w("SEPJAT", "Servicio", e); stopSelf(startId); return START_NOT_STICKY }      // Android no lo dejó: sigue el vigilante (Noche)
+        if (intent == null) cola(this).filter { "s" + it.huella !in estados }.forEach { encolar(Pedido(it.id, "s" + it.huella, it.completo, it)) }      // Android la cerró y la volvió a abrir
         if (wl == null) wl = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jat:voz").apply { setReferenceCounted(false) }
         val nada = synchronized(filas) {
             for (f in filas) if (!f.vivo && f.cola.isNotEmpty()) { f.vivo = true; Thread({ trabajar(f) }, "voz").start() }
             filas.none { it.vivo }
         }
         if (nada) terminar()
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     override fun onDestroy() {
@@ -170,7 +202,8 @@ class VozService : Service() {
     private fun terminar() { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(ultimo) }
 
     private fun trabajar(f: Fila) {
-        Process.setThreadPriority(if (f === filas[1]) Process.THREAD_PRIORITY_DEFAULT else Process.THREAD_PRIORITY_BACKGROUND)
+        if (f !== filas[1]) Process.setThreadPriority(5)
+        val otraVez = HashSet<String>()
         while (true) {
             val p = f.cola.poll()
             if (p == null) {
@@ -187,19 +220,23 @@ class VozService : Service() {
             try {
                 separar(p)
                 android.util.Log.i("SEPJAT", "LISTO ${p.clave[0]} ${p.titulo} en ${(System.currentTimeMillis() - t0) / 1000} s")
+                p.cancion?.let { quitar(this, it.huella) }
                 estados.remove(p.clave)
                 avisar(JSONObject().put("clave", p.clave).put("listo", true))
                 if (PunteoRasgueo.esPunteo(p.clave)) aviso("🎼 Punteo y rasgueo listos: ${p.titulo}", "Toca la canción en la app para escucharlos y revisar")
-                else aviso("✔ Seis pistas listas: ${p.titulo}", "Toca la canción en la app para oírlas")
+                else { val q = cola(this).size; aviso("✔ Seis pistas listas: ${p.titulo}", if (q > 0) "Van ${total(this) - q} de ${total(this)}. Faltan $q." else "Toca la canción en la app para oírlas") }
             } catch (e: Throwable) {
                 if (p.clave in cancelados) continue                       // lo detuvo Jorge (y quizá ya lo pidió otra vez)
-                estados.remove(p.clave); android.util.Log.w("SEPJAT", "FALLO ${p.titulo}", e)
+                android.util.Log.w("SEPJAT", "FALLO ${p.titulo}", e)
                 val txt = when (e) {
                     is OutOfMemoryError -> "El celular se quedó sin memoria."
                     is java.io.IOException -> "No se pudo descargar o guardar (${e.message ?: "revisa el internet"})."
                     else -> e.message ?: e.javaClass.simpleName
                 }
-                avisar(JSONObject().put("clave", p.clave).put("error", txt))
+                val c = p.cancion
+                if (c != null && "espacio" !in txt && "veces" !in txt && otraVez.add(p.clave)) { estados.remove(p.clave); encolar(p); continue }      // una segunda oportunidad, al final de la fila
+                if (c != null) { quitar(this, c.huella); anotar(this, c.huella, txt) }
+                estados.remove(p.clave); avisar(JSONObject().put("clave", p.clave).put("error", txt))
                 aviso("⚠ No se pudo separar", p.titulo + ": " + txt)
             }
         }
@@ -217,14 +254,26 @@ class VozService : Service() {
             return
         }
         val c = p.cancion ?: throw Exception("canción")
+        while (Seis.trabajando) { if (p.clave in cancelados) throw Exception("detenida"); Thread.sleep(1000) }      // la separación nocturna le cede el turno
+        // si Android cierra la app siempre en el mismo punto, no se queda trabada: pasa a la siguiente
+        val aqui = "${c.huella}|${Seis.pedazo(this, c.huella)}|"; val van = (pc(this).getString("intento", "")!!.takeIf { it.startsWith(aqui) }?.substringAfterLast('|')?.toIntOrNull() ?: 0) + 1
+        if (van > 3) { pc(this).edit().remove("intento").apply(); throw Exception("Android cerró la app 3 veces en el mismo punto de esta canción.") }
+        pc(this).edit().putString("intento", aqui + van).commit()
         Seis.alAvanzar = { v, txt ->
             estados[p.clave]?.put("p", v)?.put("txt", txt)
             avisar(JSONObject().put("clave", p.clave).put("p", v).put("txt", txt))
             notificar(p.titulo, txt, v)
         }
-        try { if (!Seis.separar(this, c, if (Mezcla.sonando) 2 else 4) { p.clave !in cancelados }) throw Exception(Seis.estado.ifEmpty { "ya hay otra separándose" }) } finally { Seis.alAvanzar = null }
+        try { if (!Seis.separar(this, c, if (Mezcla.sonando) 2 else 4) { descansar(p); p.clave !in cancelados }) throw Exception(Seis.estado.ifEmpty { "ya hay otra separándose" }) } finally { Seis.alAvanzar = null }
     }
 
+
+    /** Si el celular se calienta, espera a que se enfríe. */
+    private fun descansar(p: Pedido) {
+        if (!Noche.caliente(this)) return
+        val txt = "El celular está caliente: descansa un momento y sigue solo"; estados[p.clave]?.put("txt", txt); getSystemService(NotificationManager::class.java).notify(NOTIF, notif(txt, -1.0, p.titulo))
+        while (Noche.caliente(this, 410) && p.clave !in cancelados) Thread.sleep(5000)
+    }
 
     // ---------- Notificaciones ----------
 

@@ -7,6 +7,28 @@ Cada cambio, de lo más nuevo a lo más antiguo. Antes de cada cambio se revisa 
 
 ---
 
+## 25 dic 2026 — ⚡ Más rápido, lista de espera que no se pierde y partitura de cada pista
+**Reporte de Jorge:** eligió unas 20 canciones y en toda la noche se separó una. Pidió acelerar la separación y partitura de las demás pistas. No entendió el botón "Agregar un archivo XML": **nunca suponer que entiende; decir para qué sirve cada cosa**.
+
+**Causas en el código:** (1) la lista de espera vivía solo en la memoria: si Android cerraba la app, se perdía; (2) la separación corría con prioridad "de fondo", que Android manda a los núcleos lentos; (3) el motor pedía mucha memoria, motivo típico de cierre. No se confirmó cuál pasó esa noche: para eso está el menú "❓ Por qué se cerró la app".
+
+**Lluvia de ideas → elegido:** transformada de Fourier 64×64 y dos señales por cada compleja; fijar lo que no depende de la canción (24 800 → 1 700 pasos); atención de a 2 cabezas; cruce entre pedazos de 1/8 en vez de 1/4. **Descartado:** modelo de menos pistas (perdería guitarra y teclado), servidor en internet (costo y privacidad), 8 bits (baja la calidad).
+
+**Medido en la PC (mismo resultado: diferencia de −72 dB, no se oye):** 5,9 → 4,4 s por pedazo; memoria 848 → 356 MB; motor 136 → 63 MB; con el cruce de 1/8 hay cerca de 14 % menos pedazos. Falta medir en el Redmi.
+
+**Checklist**
+- [x] Motor nuevo dentro de la app (assets/seis.onnx): ya no se descarga aparte. Cómo se hizo: herramientas/
+- [x] Lista de espera guardada; sigue al abrir la app, al reabrirla Android o con el vigilante de cada 15 min; segundo intento si falla; motivo escrito
+- [x] Descansa si el celular pasa de 43 °C
+- [x] Elegir varias, avance "Canción 3 de 20", permiso de batería explicado
+- [x] Partitura de voz, bajo, batería (nuevo: Bateria.java), teclado, guitarra y otros; las 6 de una vez
+- [x] Botón y textos de partituras explicados
+- [ ] Falta: medir en el Redmi
+
+**Respaldo:** pistas y partituras quedan en Descargas, como siempre. La lista de espera se guarda en la app (no en Descargas): si se desinstala, se vuelve a elegir.
+
+---
+
 ## 24 dic 2026 (4) — 🎸🎹 Partitura de guitarra y de piano
 **Pedido de Jorge:** la de voz y bajo le sirve, pero sería mejor guitarra o piano.
 
