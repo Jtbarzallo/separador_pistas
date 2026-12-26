@@ -15,6 +15,9 @@ Revisar esta lista antes de cada cambio y agregar aquí cada mejora nueva.
 - [x] 2026-12-25: ⚡ motor más rápido y con menos memoria; 📋 elegir varias y lista de espera que no se pierde; 🥁 partitura de cada pista, batería incluida; textos que explican para qué es cada botón
 
 ## Pendientes
+- [x] 🎸 Una sola tablatura con los instrumentos que se elijan (26 dic, idea de Jorge)
+- [x] 🎸 Lo separado llega solo a Tablaturas JAT (26 dic, idea de Jorge)
+- [ ] 📊 Decir en cada pista cuánto suena («Teclado: casi no suena»), para saber cuáles elegir (propuesta)
 - [ ] 🎼 Pasar a la partitura de guitarra el oído afinado en Tablaturas JAT (rasgueo 421 → 452 de 600)
 - [ ] 🎼 Partitura solo del punteo (con la pista de punteo ya separada)
 - [ ] 🐢 Partitura fácil: solo la melodía y los acordes, para tocar rápido

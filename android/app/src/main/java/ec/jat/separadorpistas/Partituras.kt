@@ -29,13 +29,13 @@ object Partituras {
         return l
     }
 
-    private fun guardar(ctx: Context, huella: String, nombre: String, datos: ByteArray) {
+    private fun guardar(ctx: Context, huella: String, nombre: String, datos: ByteArray): Uri {
         val limpio = nombre.replace(Regex("[^\\p{L}\\p{N}() ._-]"), " ").replace(Regex("\\s+"), " ").trim()
         val cr = ctx.contentResolver
         val u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "Partitura $huella - $limpio"); put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream"); put(MediaStore.MediaColumns.RELATIVE_PATH, CARPETA)
         }) ?: throw java.io.IOException("no se pudo crear el archivo")
-        cr.openOutputStream(u, "w")!!.use { it.write(datos) }
+        cr.openOutputStream(u, "w")!!.use { it.write(datos) }; return u
     }
 
     /** Lo que se puede escribir. El orden de los seis primeros es el de las pistas. */
@@ -83,12 +83,25 @@ object Partituras {
      */
     private fun crearVarias(ctx: Context, s: MainActivity.Cancion, q: Int, decir: (String) -> Unit) {
         val guitarra = q == 4
-        val h = Pistas.leer(ctx)[s.huella] ?: throw Exception("Primero separa la canción."); val que = when (q) { 4 -> "la guitarra"; 3 -> "el teclado"; 5 -> "los otros instrumentos"; else -> "el piano" }; val t0 = System.currentTimeMillis()
+        val h = Pistas.leer(ctx)[s.huella] ?: throw Exception("Primero separa la canción."); val que = como(q); val t0 = System.currentTimeMillis()
         decir("Buscando el ritmo en la batería…")
         val (bat, tec) = par(ctx, h.uri, 1, !guitarra); val pulso = Notas.pulso(bat)
         val nb = Notas.escuchar(Notas.mitad(Notas.mitad(par(ctx, h.uri, 0, true).second!!)), 5512, 30.0, 400.0, .08)
+        val l = escucharVarias(ctx, h.uri, q, tec, decir)
+        if (l.size < 12) throw Exception("Casi no encontré $que en esta canción.")
+        decir("Escribiendo la partitura…")
+        val i = Notas.primero(nb, l, pulso); val ac = Notas.acordes(l, nb, pulso, i)
+        val parte = if (guitarra) Varias.parteGuitarra(l, ac, pulso, i) else Varias.partePiano(l, ac, pulso, i); val nom = QUE[q]; if (q == 3) parte.con("Teclado"); if (q == 5) parte.con("Otros")
+        guardar(ctx, s.huella, nombre(ctx, s, nom), Notas.mxl(Notas.xml(s.titulo, Notas.velocidad(pulso), listOf(parte))))
+        android.util.Log.i("SEPJAT", "PARTITURA ($nom) ${s.titulo}: ${l.size} notas, ${ac.count { it.isNotEmpty() }} cambios de acorde, ${Math.round(Notas.velocidad(pulso))} por minuto, en ${(System.currentTimeMillis() - t0) / 1000} s")
+    }
+
+    private fun como(q: Int) = when (q) { 4 -> "la guitarra"; 3 -> "el teclado"; 5 -> "los otros instrumentos"; else -> "el piano" }
+    /** Las notas de guitarra (4), teclado (3), otros (5) o piano (7). [tec]: el teclado ya leído (3 y 7). */
+    private fun escucharVarias(ctx: Context, uri: Uri, q: Int, tec: FloatArray?, decir: (String) -> Unit): List<Notas.Nota> {
+        val guitarra = q == 4; val que = como(q)
         decir("Escuchando $que…")
-        val (gui, otros) = par(ctx, h.uri, 2, !guitarra); val g = when (q) { 3 -> tec!!; 5 -> otros!!; else -> gui }; if (q == 7) for (i in g.indices) g[i] += otros!![i] + (if (i < tec!!.size) tec[i] else 0f)
+        val (gui, otros) = par(ctx, uri, 2, !guitarra); val g = when (q) { 3 -> tec!!; 5 -> otros!!; else -> gui }; if (q == 7) for (i in g.indices) g[i] += otros!![i] + (if (i < tec!!.size) tec[i] else 0f)
         val env = OrtEnvironment.getEnvironment(); var ult = 0
         val r = env.createSession(ctx.assets.open("notas.onnx").use { it.readBytes() }, OrtSession.SessionOptions().apply { setIntraOpNumThreads(2) }).use { ses ->
             val nota = ses.outputNames.first { it.endsWith(":1") }; val golpe = ses.outputNames.first { it.endsWith(":2") }; val y = FloatArray(Varias.CUADROS * Varias.TECLAS)
@@ -97,13 +110,68 @@ object Partituras {
                     for ((n, d) in listOf(nota to a, golpe to b)) { (o.get(n).get() as OnnxTensor).floatBuffer.get(y); for (i in d.indices) System.arraycopy(y, i * Varias.TECLAS, d[i], 0, Varias.TECLAS) } } }
             }, { p -> val v = (p * 10).toInt() * 10; if (v != ult) { ult = v; decir("Escuchando $que: $v %") } })
         }
-        val l = if (guitarra) Varias.guitarra(r) else Varias.piano(r)
-        if (l.size < 12) throw Exception("Casi no encontré $que en esta canción.")
-        decir("Escribiendo la partitura…")
-        val i = Notas.primero(nb, l, pulso); val ac = Notas.acordes(l, nb, pulso, i)
-        val parte = if (guitarra) Varias.parteGuitarra(l, ac, pulso, i) else Varias.partePiano(l, ac, pulso, i); val nom = QUE[q]; if (q == 3) parte.con("Teclado"); if (q == 5) parte.con("Otros")
-        guardar(ctx, s.huella, nombre(ctx, s, nom), Notas.mxl(Notas.xml(s.titulo, Notas.velocidad(pulso), listOf(parte))))
-        android.util.Log.i("SEPJAT", "PARTITURA ($nom) ${s.titulo}: ${l.size} notas, ${ac.count { it.isNotEmpty() }} cambios de acorde, ${Math.round(Notas.velocidad(pulso))} por minuto, en ${(System.currentTimeMillis() - t0) / 1000} s")
+        return if (guitarra) Varias.guitarra(r) else Varias.piano(r)
+    }
+
+    // ---------------- varios instrumentos en una sola partitura ----------------
+    /** «voz y guitarra»: el nombre de lo elegido (la batería no tiene notas para tocar). */
+    fun combo(cuales: List<Int>) = cuales.filter { it != 2 }.sorted().joinToString(" y ") { QUE[it] }
+    fun hecha(hojas: List<Hoja>, huella: String, cuales: List<Int>) = hojas.lastOrNull { it.huella == huella && it.nombre.endsWith(" (${combo(cuales)}).mxl") }
+
+    /** Lo que ya se escuchó queda guardado un tiempo: probar otra combinación es rápido. No lleva respaldo: vuelve a salir de las pistas. */
+    private fun recordar(ctx: Context, huella: String, que: String, oir: () -> List<DoubleArray>): List<DoubleArray> {
+        val f = java.io.File(java.io.File(ctx.cacheDir, "oido1").apply { mkdirs() }, "$huella-$que.txt")
+        try { if (f.exists()) return f.readLines().filter { it.isNotEmpty() }.map { l -> l.split(' ').map { it.toDouble() }.toDoubleArray() } } catch (e: Exception) {}
+        val r = oir(); try { val t = java.io.File(f.path + ".t"); t.writeText(r.joinToString("\n") { it.joinToString(" ") }); t.renameTo(f) } catch (e: Exception) {}
+        return r
+    }
+    private fun List<Notas.Nota>.filas() = map { doubleArrayOf(it.ini, it.fin, it.midi.toDouble()) }
+    private fun List<DoubleArray>.notas() = map { Notas.Nota(it[0], it[1], it[2].toInt()) }
+
+    /** Una sola hoja con los instrumentos elegidos, guardada en Descargas. Devuelve el archivo y los que casi no tenían notas. */
+    fun juntas(ctx: Context, s: MainActivity.Cancion, cuales: List<Int>, decir: (String) -> Unit): Pair<Uri, List<String>> {
+        val (x, no) = hoja(ctx, s, cuales, decir); android.util.Log.i("SEPJAT", "JUNTAS (${combo(cuales)}) ${s.titulo}")
+        return guardar(ctx, s.huella, s.titulo.take(50) + " (${combo(cuales)}).mxl", x) to no
+    }
+
+    // Tablaturas JAT ya lee el archivo de la guitarra: ahí adentro, al final, van las notas de todos los instrumentos.
+    // Caja «free» de MP4 (los reproductores la saltan): [largo]free JATHOJA1 <mxl> [largo del mxl] JATFINH1
+    private const val FIN = "JATFINH1"
+    fun enTablaturas(ctx: Context, g: Uri): Boolean = try { ctx.contentResolver.openFileDescriptor(g, "r")!!.use { d -> java.io.FileInputStream(d.fileDescriptor).use { f ->
+        val n = d.statSize; if (n < 40) false else { f.channel.position(n - 8); val b = ByteArray(8); java.io.DataInputStream(f).readFully(b); String(b, Charsets.ISO_8859_1) == FIN } } } } catch (e: Exception) { false }
+    fun mandar(ctx: Context, s: MainActivity.Cancion, decir: (String) -> Unit) {
+        var g = VozService.buscar(ctx, "g" + s.clave)
+        if (g == null) { decir("Preparando la guitarra…"); Seis.prepararGuitarra(ctx, s); g = VozService.buscar(ctx, "g" + s.clave) ?: throw Exception("No encontré la guitarra.") }
+        if (enTablaturas(ctx, g)) return
+        val x = hoja(ctx, s, listOf(0, 1, 3, 4, 5), decir).first
+        val b = java.nio.ByteBuffer.allocate(x.size + 28).putInt(x.size + 28).put("freeJATHOJA1".toByteArray()).put(x).putInt(x.size).put(FIN.toByteArray())
+        ctx.contentResolver.openOutputStream(g, "wa")!!.use { it.write(b.array()) }
+        android.util.Log.i("SEPJAT", "MANDADA ${s.titulo}: ${x.size / 1024} KB")
+    }
+
+    /** Escribe en una hoja los instrumentos elegidos, todos desde el mismo compás. De a una: así no se llena la memoria. */
+    @Synchronized private fun hoja(ctx: Context, s: MainActivity.Cancion, cuales: List<Int>, decir: (String) -> Unit): Pair<ByteArray, List<String>> {
+        val h = Pistas.leer(ctx)[s.huella] ?: throw Exception("Primero separa la canción."); val t0 = System.currentTimeMillis(); val van = cuales.filter { it != 2 }.sorted()
+        decir("Buscando el ritmo…")
+        val pulso = recordar(ctx, s.huella, "pulso") { listOf(Notas.pulso(par(ctx, h.uri, 1, false).first)) }[0]
+        val nb = recordar(ctx, s.huella, "bajo") { Notas.escuchar(Notas.mitad(Notas.mitad(par(ctx, h.uri, 0, true).second!!)), 5512, 30.0, 400.0, .08).filas() }.notas()
+        val oido = van.mapIndexed { k, q ->
+            val d = { t: String -> decir(if (van.size > 1) "Instrumento ${k + 1} de ${van.size}. $t" else t) }
+            q to when (q) {
+                0 -> { d("Escuchando la voz…"); recordar(ctx, s.huella, QUE[0]) { Notas.escuchar(par(ctx, h.uri, 0, false).first, 22050, 75.0, 1000.0, .09).filas() }.notas() }
+                1 -> nb
+                else -> recordar(ctx, s.huella, QUE[q]) { escucharVarias(ctx, h.uri, q, if (q == 3) par(ctx, h.uri, 1, true).second else null, d).filas() }.notas()
+            }
+        }
+        val (si, no) = oido.partition { it.second.size >= 8 }
+        if (si.isEmpty()) throw Exception("En esta canción casi no hay notas de ${combo(van)}. Elige otro instrumento.")
+        decir("Escribiendo las notas…")
+        val i = Notas.primero(nb, si.flatMap { it.second }.sortedBy { it.ini }, pulso); val sin = emptyArray<String>()
+        val partes = si.map { (q, l) -> when (q) {
+            0 -> Notas.Parte("Voz", false, Notas.escribir(l, pulso, i, true)); 1 -> Notas.Parte("Bajo", true, Notas.escribir(l, pulso, i, false))
+            4 -> Varias.parteGuitarra(l, sin, pulso, i); else -> Varias.partePiano(l, sin, pulso, i).con(if (q == 3) "Teclado" else "Otros") } }
+        android.util.Log.i("SEPJAT", "HOJA (${combo(van)}) ${s.titulo}: ${si.joinToString { "${QUE[it.first]} ${it.second.size}" }}, en ${(System.currentTimeMillis() - t0) / 1000} s")
+        return Notas.mxl(Notas.xml(s.titulo, Notas.velocidad(pulso), partes)) to no.map { QUE[it.first] }
     }
 
     /** Un par de pistas a 22050 muestras por segundo. */

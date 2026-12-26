@@ -123,7 +123,7 @@ class MainActivity : Activity() {
         contentResolver.registerContentObserver(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, cambios)
         if (tienePermiso()) { cargar(); Noche.revisar(this) }; main.post(reloj)
     }
-    override fun onStop() { mezcla?.pausar(); contentResolver.unregisterContentObserver(cambios); main.removeCallbacks(otraVez); main.removeCallbacks(reloj); super.onStop() }
+    override fun onStop() { alFrente = false; mezcla?.pausar(); contentResolver.unregisterContentObserver(cambios); main.removeCallbacks(otraVez); main.removeCallbacks(reloj); super.onStop() }
     override fun onDestroy() { mezcla?.cerrar(); if (actual?.get() === this) actual = null; super.onDestroy() }
     @Deprecated("Botón atrás")
     override fun onBackPressed() { if (abierta != null) cerrar() else if (eligiendo) { eligiendo = false; filtrar() } else moveTaskToBack(true) }
@@ -263,6 +263,7 @@ class MainActivity : Activity() {
         Thread {
             val l = try { leerMusica(app) } catch (e: Exception) { android.util.Log.w("SEPJAT", "Música", e); null }
             val h = Pistas.leer(app, true); val p = Partituras.leer(app)
+            if (l != null && alFrente) VozService.mandarPendientes(app, l.filter { it.huella in h })
             main.post { if (!isDestroyed) {
                 if (l == null) txtResumen.text = "No pude leer tu música. Cierra y abre la app."
                 else { val cambio = h.keys != hechas.keys || p.size != hojas.size; todas = l; hechas = h; hojas = p; filtrar(); if (cambio && abierta != null) pintarCancion() }
@@ -318,13 +319,16 @@ class MainActivity : Activity() {
         mas(barra!!); tiempo = texto("", 15f, GRIS).apply { gravity = Gravity.CENTER }; mas(tiempo!!)
         val callar = ArrayList<Button>(); val solos = ArrayList<Button>()
         val cuales = texto("", 16f, OSCURO, true); val vuelve = boton("🔊 Oír todas", SUAVE, OSCURO)
+        val una = boton("", VERDE).apply { contentDescription = "Hacer una sola tablatura" }; val paraQue = texto("", 15f, GRIS)
         fun pintar() { for (i in 0..5) {
             callar[i].text = if (m.suena[i]) "🔊 Suena" else "🔇 Callada"; callar[i].contentDescription = PISTAS[i].substringAfter(' ') + if (m.suena[i]) ": suena" else ": callada"
             callar[i].background = caja(if (m.suena[i]) SUAVE else Color.parseColor("#ECEDEF")); callar[i].setTextColor(if (m.suena[i]) OSCURO else GRIS)
             solos[i].text = if (m.solo[i]) "✔ Solo" else "Solo"; solos[i].background = caja(if (m.solo[i]) AZUL else SUAVE); solos[i].setTextColor(if (m.solo[i]) Color.WHITE else OSCURO) }
             val van = (0..5).filter { m.suena[it] }.map { PISTAS[it].substringAfter(' ') }
             cuales.text = if (van.size == 6) "Toca Solo en una, dos o más pistas para oírlas juntas." else if (van.isEmpty()) "Todas calladas" else "Suenan: " + van.joinToString(" + ")
-            vuelve.visibility = if (van.size == 6) View.GONE else View.VISIBLE }
+            vuelve.visibility = if (van.size == 6) View.GONE else View.VISIBLE
+            val q = van.filter { it != "Batería" }; una.text = if (van.size == 6 || q.isEmpty()) "🎸 Hacer una sola tablatura" else "🎸 Hacer tablatura: " + q.joinToString(" + ")
+            paraQue.text = "Junta los instrumentos que elegiste en una sola tablatura para tu guitarra. Se abre en Tablaturas JAT." + if (van.size < 6 && "Batería" in van) " La batería no entra: no tiene notas para tocar." else "" }
         mas(cuales, 8)
         for (i in 0..5) {
             callar.add(boton("", SUAVE).apply { textSize = 15f; setOnClickListener { m.callar(i); pintar() } })
@@ -332,6 +336,13 @@ class MainActivity : Activity() {
             mas(LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; addView(texto(PISTAS[i], 18f, TEXTO, true), LinearLayout.LayoutParams(0, -2, 1f)); addView(solos[i], LinearLayout.LayoutParams(dp(86), -2)); addView(callar[i], LinearLayout.LayoutParams(dp(112), -2).apply { marginStart = dp(6) }) }, 6)
         }
         mas(vuelve.apply { setOnClickListener { m.todas(); pintar() } }, 10)
+        if (escribiendo == s.huella) mas(texto("⏳ $escribeTxt", 17f, NARANJA, true), 14)
+        else { mas(una.apply { textSize = 19f; setOnClickListener { val q = (0..5).filter { m.suena[it] && it != 2 }
+            if (m.suena.all { it }) AlertDialog.Builder(this@MainActivity).setTitle("Elige los instrumentos").setMessage("Toca «Solo» en los que quieras aprender, por ejemplo Voz y Guitarra. Escúchalos juntos y, si te gusta, toca este botón otra vez.").setPositiveButton("Entendido", null).show()
+            else if (q.isEmpty()) toast("Elige un instrumento con notas: voz, bajo, teclado, guitarra u otros") else unaSola(s, q) } }, 14); mas(paraQue, 6) }
+        val g = VozService.buscar(this@MainActivity, "g" + s.clave)
+        if (VozService.estados.containsKey("t" + s.huella)) mas(texto("⏳ Sus pistas van en camino a Tablaturas JAT. Se hace solo.", 16f, NARANJA, true), 10)
+        else if (g != null && Partituras.enTablaturas(this@MainActivity, g)) mas(texto("✔ Sus pistas ya están en Tablaturas JAT, para escoger allá.", 16f, OSCURO, true), 10)
         pintar(); pintarPlay()
     }
     private fun pintarPlay() { play?.text = if (mezcla?.tocando == true) "❚❚  Pausar" else "▶  Tocar las pistas"; avance() }
@@ -350,7 +361,7 @@ class MainActivity : Activity() {
     }
     fun alAviso(json: String) {
         val o = try { JSONObject(json) } catch (e: Exception) { return }
-        val s = abierta; val mia = s != null && (o.optString("clave") == "s" + s.huella || o.optString("clave").drop(1) == s.clave)
+        val s = abierta; val mia = s != null && (o.optString("clave").let { it == "s" + s.huella || it == "t" + s.huella } || o.optString("clave").drop(1) == s.clave)
         if (o.has("error")) toast("⚠ " + o.optString("error"))
         if (o.optBoolean("listo")) { cargar(); if (mia) pintarCancion() } else if (o.has("p")) { if (mia && (if (o.optString("clave")[0] == 'p') txtPunteo else txtAvance) == null) pintarCancion(); if (s == null) { pintarPanel(); adaptador.notifyDataSetChanged() } } else { if (mia) pintarCancion(); adaptador.notifyDataSetChanged() }
     }
@@ -390,6 +401,29 @@ class MainActivity : Activity() {
                 if (mal.isEmpty()) toast(if (cuales.size > 1) "🎼 ${cuales.size} partituras listas" else "🎼 Partitura lista") else AlertDialog.Builder(this).setTitle(if (cuales.size > 1) "🎼 Listas ${cuales.size - mal.size} de ${cuales.size}" else "No se pudo escribir").setMessage(mal.joinToString("\n\n")).setPositiveButton("Entendido", null).show()
                 if (abierta == s) pintarCancion() else filtrar() } }
         }.start()
+    }
+    /** Una sola tablatura con los instrumentos elegidos: los escribe en una hoja y la abre en Tablaturas JAT. */
+    private fun unaSola(s: Cancion, cuales: List<Int>) {
+        if (escribiendo != null) { toast("Espera a que termine la otra partitura"); return }
+        if (faltaTablaturas(30)) return
+        Partituras.hecha(hojas, s.huella, cuales)?.let { abrirTablatura(it.uri); return }
+        escribiendo = s.huella; escribeTxt = "Empezando…"; mezcla?.pausar(); pintarCancion(); val app = applicationContext
+        Thread {
+            var mal: String? = null; var r: Pair<Uri, List<String>>? = null
+            try { r = Partituras.juntas(app, s, cuales) { t -> main.post { escribeTxt = t; if (abierta == s) pintarCancion() } } }
+            catch (e: Throwable) { android.util.Log.w("SEPJAT", "Juntas", e); mal = if (e is OutOfMemoryError) "Faltó memoria. Cierra otras apps e intenta otra vez." else e.message ?: "No se pudo" }
+            val p = Partituras.leer(app)
+            main.post { escribiendo = null; hojas = p; if (!isDestroyed) {
+                if (abierta == s) pintarCancion() else filtrar()
+                r?.let { (u, no) -> if (no.isNotEmpty()) toast("Quedó sin ${no.joinToString(" ni ")}: casi no suena en esta canción"); if (alFrente) abrirTablatura(u) else porAbrir = u }
+                mal?.let { AlertDialog.Builder(this).setTitle("No se pudo hacer").setMessage(it).setPositiveButton("Entendido", null).show() } } }
+        }.start()
+    }
+    @Volatile private var alFrente = false; private var porAbrir: Uri? = null      // Android no deja abrir otra app desde el fondo: se abre al volver
+    override fun onPostResume() { super.onPostResume(); alFrente = true; porAbrir?.let { porAbrir = null; abrirTablatura(it) } }
+    private fun abrirTablatura(u: Uri) {
+        try { startActivity(Intent(Intent.ACTION_VIEW).setClassName("ec.jat.tablaturas", "ec.jat.tablaturas.MainActivity").setDataAndType(u, "application/vnd.recordare.musicxml").putExtra("unir", true)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { android.util.Log.w("SEPJAT", "Tablaturas", e); toast("No se pudo abrir Tablaturas JAT") }
     }
     override fun onActivityResult(q: Int, r: Int, i: Intent?) {
         val u = i?.data; val s = abierta; if (q != REQ_XML || r != RESULT_OK || u == null || s == null) return
@@ -440,10 +474,15 @@ class MainActivity : Activity() {
     /** Abre la canción en Tablaturas JAT (si no hay tablatura, la hace) y empieza la lección. */
     private fun aprender(s: Cancion) {
         mezcla?.pausar()
-        val v = try { packageManager.getPackageInfo("ec.jat.tablaturas", 0).longVersionCode } catch (e: Exception) { 0L }
-        if (v >= 14) try { startActivity(Intent().setClassName("ec.jat.tablaturas", "ec.jat.tablaturas.MainActivity").putExtra("clave", s.clave).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (e: Exception) { android.util.Log.w("SEPJAT", "Tablaturas", e) }
-        AlertDialog.Builder(this).setTitle(if (v == 0L) "Falta Tablaturas JAT" else "Actualiza Tablaturas JAT").setMessage("La lección está en la app Tablaturas JAT. Descárgala, instálala y vuelve a tocar este botón.")
+        if (!faltaTablaturas(14)) try { startActivity(Intent().setClassName("ec.jat.tablaturas", "ec.jat.tablaturas.MainActivity").putExtra("clave", s.clave).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (e: Exception) { android.util.Log.w("SEPJAT", "Tablaturas", e) }
+    }
+    /** Si falta Tablaturas JAT o es vieja, ofrece descargarla. */
+    private fun faltaTablaturas(minima: Long): Boolean {
+        val v = try { packageManager.getPackageInfo("ec.jat.tablaturas", 0).let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else 0L } } catch (e: Exception) { 0L }
+        if (v >= minima) return false
+        AlertDialog.Builder(this).setTitle(if (v == 0L) "Falta Tablaturas JAT" else "Actualiza Tablaturas JAT").setMessage("Esto se abre en la app Tablaturas JAT. Descárgala, instálala y vuelve a tocar este botón.")
             .setPositiveButton("Descargar") { _, _ -> try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Jtbarzallo/tablaturas_jat/releases/latest/download/TablaturasJAT.apk"))) } catch (e: Exception) { toast("No encontré un navegador") } }.setNegativeButton("Ahora no", null).show()
+        return true
     }
     fun pedirPunteo(c: Cancion) { VozService.pedir(this, VozService.Pedido(c.id, "p" + c.clave, c.completo)); toast("🎼 Punteo y rasgueo: empezó."); pintarCancion() }
 

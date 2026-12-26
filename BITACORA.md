@@ -7,6 +7,29 @@ Cada cambio, de lo más nuevo a lo más antiguo. Antes de cada cambio se revisa 
 
 ---
 
+## 26 dic 2026 — 🎸 Una sola tablatura con los instrumentos que elijas
+**Pedido de Jorge:** no lee partituras. En cada canción manda un instrumento distinto (en «Ingrato Amor», voz y guitarra; en otras, el teclado) y quiere escoger cuáles van, para aprenderlos en una sola tablatura.
+
+**Lluvia de ideas → elegido:** usar los mismos botones «Solo»: lo que se oye es lo que se aprende. Debajo, un botón verde que dice qué va a juntar. Se escribe una sola hoja con todos desde el mismo compás y se abre en Tablaturas JAT, que la vuelve tocable con una guitarra. **Descartado:** juntar hojas ya hechas (pueden empezar en distinto compás) y otra lista de casillas (repetía los botones).
+
+**Se manda solo (segundo pedido del mismo día):** al terminar de separar, la app escucha los instrumentos y deja sus notas dentro del archivo de la guitarra (caja «free» al final, que los reproductores saltan). Tablaturas JAT ya lee ese archivo: ahí sale «🎚 Escoger instrumentos». Primero termina de separar toda la lista de espera, para no hacerla más lenta. También manda las canciones que ya estaban separadas. **Descartado:** avisar de una app a otra en segundo plano (Android y Xiaomi lo bloquean).
+
+**Más liviano:** lo que ya se escuchó se guarda un tiempo, así probar otra combinación es rápido; si la hoja ya existe, se usa.
+
+**Límites:** es un borrador: la app se equivoca en algunas notas. La batería no entra (no tiene notas para tocar). Necesita Tablaturas JAT 1.0.30 o más nueva.
+
+**Respaldo:** la hoja queda en Descargas/SeparadorJAT/Partituras y la tablatura en Descargas/ReproductorJAT/Tablaturas.
+
+**Checklist**
+- [x] Lluvia de ideas y lista de mejoras
+- [x] Botón con explicación; si no se eligió nada, dice cómo
+- [x] Si uno se va a otra app mientras escribe, se abre al volver
+- [x] Prueba en computadora: 30 canciones inventadas (pruebas/ProbarJuntas.java)
+- [x] Prueba de punta a punta en Android simulado (pruebas/probar_app.py)
+- [ ] Falta: que Jorge lo pruebe con «Ingrato Amor»
+
+---
+
 ## 25 dic 2026 — 🎓 Aprender a tocarla
 **Pedido de Jorge:** no entiende las partituras; quiere tablaturas o aprender paso a paso.
 

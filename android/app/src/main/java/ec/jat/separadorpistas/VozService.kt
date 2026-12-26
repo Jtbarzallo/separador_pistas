@@ -100,8 +100,25 @@ class VozService : Service() {
             val l = cola(ctx).filter { !estados.containsKey("s" + it.huella) }; if (l.isEmpty()) return
             l.forEach { encolar(Pedido(it.id, "s" + it.huella, it.completo, it)) }; arrancar(ctx)
         }
-        fun olvidar() { synchronized(filas) { filas[0].cola.clear() }; estados.keys.filter { it[0] == 's' }.forEach { estados.remove(it) } }
+        fun olvidar() { synchronized(filas) { filas[0].cola.clear() }; estados.keys.filter { it[0] == 's' || it[0] == 't' }.forEach { estados.remove(it) } }
         fun detenerTodo(ctx: Context) { cola(ctx).reversed().forEach { cancelarClave(ctx, "s" + it.huella) } }
+
+        // ---- 🎸 lo separado se manda solo a Tablaturas JAT, después de separar todo lo que espera ("t" + huella)
+        private const val NO = "nohoja1_"      // no tenía notas o falló: no se intenta cada vez que se abre la app
+        private val hoyNo: MutableSet<String> = ConcurrentHashMap.newKeySet()      // le faltó memoria: otro día
+        private fun mandarLuego(c: MainActivity.Cancion) { if (!estados.containsKey("t" + c.huella)) encolar(Pedido(c.id, "t" + c.huella, c.completo, c)) }
+        /** Las que ya estaban separadas y todavía no están en Tablaturas JAT. */
+        fun mandarPendientes(ctx: Context, cs: List<MainActivity.Cancion>) {
+            val l = cs.filter { c -> !estados.containsKey("t" + c.huella) && !estados.containsKey("s" + c.huella) && c.huella !in hoyNo && !pc(ctx).contains(NO + c.huella) && buscar(ctx, "g" + c.clave).let { it == null || !Partituras.enTablaturas(ctx, it) } }
+            if (l.isEmpty()) return; l.forEach { mandarLuego(it) }
+            try { arrancar(ctx) } catch (e: Exception) { l.forEach { c -> fila("t").cola.removeAll { it.clave == "t" + c.huella }; estados.remove("t" + c.huella) } }      // la app ya no está al frente: será la próxima vez
+        }
+        private fun mandar(ctx: VozService, p: Pedido) {
+            val c = p.cancion!!
+            try { ctx.descansar(p); Partituras.mandar(ctx, c) { t -> estados[p.clave]?.put("txt", t); ctx.notificar(p.titulo, "Para Tablaturas JAT: $t", -1.0) } }
+            catch (e: Throwable) { android.util.Log.w("SEPJAT", "Mandar ${p.titulo}", e); if (e is OutOfMemoryError) hoyNo.add(c.huella) else pc(ctx).edit().putBoolean(NO + c.huella, true).apply() }
+            estados.remove(p.clave); avisar(JSONObject().put("clave", p.clave).put("listo", true))
+        }
 
         fun pedir(ctx: Context, p: Pedido) { if (estados.containsKey(p.clave)) return; encolar(p); arrancar(ctx) }
         private fun encolar(p: Pedido) {
@@ -216,11 +233,12 @@ class VozService : Service() {
             }
             if (!estados.containsKey(p.clave)) continue
             cancelados.remove(p.clave); f.haciendo = p.titulo; wl?.acquire(3 * 3600_000L)
+            if (p.clave[0] == 't') { mandar(this, p); continue }
             val t0 = System.currentTimeMillis()
             try {
                 separar(p)
                 android.util.Log.i("SEPJAT", "LISTO ${p.clave[0]} ${p.titulo} en ${(System.currentTimeMillis() - t0) / 1000} s")
-                p.cancion?.let { quitar(this, it.huella) }
+                p.cancion?.let { quitar(this, it.huella); pc(this).edit().remove(NO + it.huella).apply(); mandarLuego(it) }
                 estados.remove(p.clave)
                 avisar(JSONObject().put("clave", p.clave).put("listo", true))
                 if (PunteoRasgueo.esPunteo(p.clave)) aviso("🎼 Punteo y rasgueo listos: ${p.titulo}", "Toca la canción en la app para escucharlos y revisar")
