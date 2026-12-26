@@ -1,0 +1,65 @@
+Traceback (most recent call last):
+  File "/home/runner/work/separador_pistas/separador_pistas/pruebas/probar_app.py", line 185, in <module>
+    ok(espera(lambda: len(logs('MANDADA Trompeta')) == 2, 120), 'vuelve a mandar a Tablaturas con las trompetas'); G_ = '/sdcard/Download/ReproductorJAT/Guitarras/'; adb('pull', G_ + next(l for l in sh(f'ls {G_}').splitlines() if 'Trompeta' in l), '/tmp/gt.m4a'); b = open('/tmp/gt.m4a', 'rb').read(); k = int.from_bytes(b[-12:-8], 'big'); import io
+                                                                                                                                                                                       ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+StopIteration
+12-26 20:30:41.832  8534  8605 I SEPJAT  : pedazo 4 de 4 en 10948 ms
+12-26 20:30:46.516  8534  8605 I SEPJAT  : SEPARADA Arpegios: 25 s de música en 44 s, 1518 KB
+12-26 20:30:46.528  8534  8605 I SEPJAT  : LISTO s Arpegios - Prueba en 52 s
+12-26 20:31:01.281  8534  8605 I SEPJAT  : HOJA (voz y bajo y teclado y guitarra y otros) Arpegios: bajo 38, teclado 11, guitarra 88, otros 28, en 14 s
+12-26 20:31:01.288  8534  8605 I SEPJAT  : MANDADA Arpegios: 2 KB
+12-26 20:31:02.830  8534  8742 I SEPJAT  : PARTITURA (guitarra) Arpegios: 88 notas, 9 cambios de acorde, 84 por minuto, en 6 s
+12-26 20:31:02.834  8534  8742 I SEPJAT  : ESCRITAS 1 de 1
+12-26 20:31:30.373  8534  9102 I SEPJAT  : PARTITURA DIBUJADA: 1 hojas
+12-26 20:31:48.788  8534  9229 I SEPJAT  : HOJA (voz y bajo y teclado) Himno a la alegría: voz 64, bajo 64, teclado 195, en 0 s
+12-26 20:31:48.790  8534  9229 I SEPJAT  : JUNTAS (voz y bajo y teclado) Himno a la alegría
+12-26 20:32:14.708  8534  9407 I SEPJAT  : HOJA (voz y teclado) Himno a la alegría: voz 64, teclado 195, en 0 s
+12-26 20:32:14.716  8534  9407 I SEPJAT  : JUNTAS (voz y teclado) Himno a la alegría
+12-26 20:32:42.025  8534  9557 I SEPJAT  : PARTITURA Himno a la alegría: 64 notas de voz, 64 de bajo, 100 por minuto
+12-26 20:32:46.371  8534  9557 I SEPJAT  : PARTITURA Himno a la alegría: 64 notas de voz, 64 de bajo, 100 por minuto
+12-26 20:32:49.757  8534  9557 I SEPJAT  : PARTITURA (batería) Himno a la alegría: 64 golpes, 100 por minuto
+12-26 20:32:55.898  8534  9557 I SEPJAT  : PARTITURA (teclado) Himno a la alegría: 195 notas, 16 cambios de acorde, 100 por minuto, en 6 s
+12-26 20:33:02.490  8534  9557 I SEPJAT  : PARTITURA (guitarra) Himno a la alegría: 49 notas, 10 cambios de acorde, 100 por minuto, en 6 s
+12-26 20:33:09.211  8534  9557 I SEPJAT  : PARTITURA (otros) Himno a la alegría: 100 notas, 15 cambios de acorde, 100 por minuto, en 6 s
+12-26 20:33:09.217  8534  9557 I SEPJAT  : ESCRITAS 6 de 6
+12-26 20:33:20.864  8534  9789 W SEPJAT  : Vientos Himno a la alegría - Beethoven
+12-26 20:37:27.427  9918  9918 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 20:37:27.433  9918  9918 I AndroidRuntime: Using default boot image
+12-26 20:37:27.433  9918  9918 I AndroidRuntime: Leaving lock profiling enabled
+12-26 20:37:27.563  9918  9918 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-26 20:37:27.735  9918  9918 D AndroidRuntime: Shutting down VM
+12-26 20:37:39.052 10043 10043 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 20:37:39.058 10043 10043 I AndroidRuntime: Using default boot image
+12-26 20:37:39.058 10043 10043 I AndroidRuntime: Leaving lock profiling enabled
+12-26 20:37:39.201 10043 10043 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-26 20:37:39.414 10043 10043 D AndroidRuntime: Shutting down VM
+12-26 20:37:50.927 10117 10117 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 20:37:50.933 10117 10117 I AndroidRuntime: Using default boot image
+12-26 20:37:50.933 10117 10117 I AndroidRuntime: Leaving lock profiling enabled
+12-26 20:37:51.054 10117 10117 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-26 20:37:51.248 10117 10117 D AndroidRuntime: Shutting down VM
+12-26 20:38:03.013 10232 10232 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 20:38:03.020 10232 10232 I AndroidRuntime: Using default boot image
+12-26 20:38:03.020 10232 10232 I AndroidRuntime: Leaving lock profiling enabled
+12-26 20:38:03.153 10232 10232 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-26 20:38:03.323 10232 10232 D AndroidRuntime: Shutting down VM
+12-26 20:38:14.522 10305 10305 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 20:38:14.528 10305 10305 I AndroidRuntime: Using default boot image
+12-26 20:38:14.528 10305 10305 I AndroidRuntime: Leaving lock profiling enabled
+12-26 20:38:14.663 10305 10305 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-26 20:38:14.863 10305 10305 D AndroidRuntime: Shutting down VM
+12-26 20:38:26.094 10378 10378 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 20:38:26.100 10378 10378 I AndroidRuntime: Using default boot image
+12-26 20:38:26.100 10378 10378 I AndroidRuntime: Leaving lock profiling enabled
+12-26 20:38:26.204 10378 10378 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-26 20:38:26.390 10378 10378 D AndroidRuntime: Shutting down VM
+12-26 20:38:38.156 10453 10453 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 20:38:38.163 10453 10453 I AndroidRuntime: Using default boot image
+12-26 20:38:38.163 10453 10453 I AndroidRuntime: Leaving lock profiling enabled
+12-26 20:38:38.262 10453 10453 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-26 20:38:38.442 10453 10453 D AndroidRuntime: Shutting down VM
+12-26 20:38:49.670 10527 10527 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 20:38:49.677 10527 10527 I AndroidRuntime: Using default boot image
+12-26 20:38:49.677 10527 10527 I AndroidRuntime: Leaving lock profiling enabled
+12-26 20:38:49.780 10527 10527 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-26 20:38:49.960 10527 10527 D AndroidRuntime: Shutting down VM
