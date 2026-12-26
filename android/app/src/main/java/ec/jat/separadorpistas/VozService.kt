@@ -77,12 +77,14 @@ class VozService : Service() {
 
         // ---- 📋 la lista de espera queda guardada: si Android cierra la app, sigue donde quedó
         private fun pc(ctx: Context) = ctx.getSharedPreferences("cola", Context.MODE_PRIVATE)
-        @Synchronized fun cola(ctx: Context): List<MainActivity.Cancion> = try { org.json.JSONArray(pc(ctx).getString("cola", "[]")).let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { MainActivity.Cancion(it.getLong("i"), it.getString("t"), it.getString("a"), it.getString("c"), it.getString("h")) } } } catch (e: Exception) { emptyList() }
-        @Synchronized private fun guardarCola(ctx: Context, l: List<MainActivity.Cancion>) {
+        /** Las que esperan: "cola" = separar en seis; "colav" = trompetas y violines. */
+        @Synchronized fun cola(ctx: Context, cual: String = "cola"): List<MainActivity.Cancion> = try { org.json.JSONArray(pc(ctx).getString(cual, "[]")).let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { MainActivity.Cancion(it.getLong("i"), it.getString("t"), it.getString("a"), it.getString("c"), it.getString("h")) } } } catch (e: Exception) { emptyList() }
+        @Synchronized private fun guardarCola(ctx: Context, l: List<MainActivity.Cancion>, cual: String = "cola") {
             val a = org.json.JSONArray(); l.forEach { a.put(JSONObject().put("i", it.id).put("t", it.titulo).put("a", it.artista).put("c", it.clave).put("h", it.huella)) }
-            pc(ctx).edit().putString("cola", a.toString()).commit(); Noche.vigilar(ctx, l.isNotEmpty())
+            pc(ctx).edit().putString(cual, a.toString()).commit(); Noche.vigilar(ctx, hayCola(ctx))
         }
-        @Synchronized fun quitar(ctx: Context, huella: String) = guardarCola(ctx, cola(ctx).filter { it.huella != huella })
+        fun hayCola(ctx: Context) = cola(ctx).isNotEmpty() || cola(ctx, "colav").isNotEmpty()
+        @Synchronized fun quitar(ctx: Context, huella: String, cual: String = "cola") = guardarCola(ctx, cola(ctx, cual).filter { it.huella != huella }, cual)
         /** Cuántas se pidieron en esta tanda (para decir "3 de 20"). */
         fun total(ctx: Context) = pc(ctx).getInt("total", 0)
         /** Por qué no se pudo separar esa canción (o null). */
@@ -97,10 +99,32 @@ class VozService : Service() {
         }
         /** Sigue con lo que quedó pendiente. */
         fun retomar(ctx: Context) {
-            val l = cola(ctx).filter { !estados.containsKey("s" + it.huella) }; if (l.isEmpty()) return
-            l.forEach { encolar(Pedido(it.id, "s" + it.huella, it.completo, it)) }; arrancar(ctx)
+            if (encolarGuardadas(ctx)) arrancar(ctx)
         }
-        fun olvidar() { synchronized(filas) { filas[0].cola.clear() }; estados.keys.filter { it[0] == 's' || it[0] == 't' }.forEach { estados.remove(it) } }
+        private fun encolarGuardadas(ctx: Context): Boolean {
+            val l = (cola(ctx).map { "s" to it } + cola(ctx, "colav").map { "v" to it }).filter { (k, c) -> !estados.containsKey(k + c.huella) }
+            l.forEach { (k, c) -> encolar(Pedido(c.id, k + c.huella, c.completo, c)) }; return l.isNotEmpty()
+        }
+        /** 🎺 Trompetas y violines, a partir de la pista «Otros». */
+        fun pedirVientos(ctx: Context, c: MainActivity.Cancion) {
+            anotar(ctx, "v" + c.huella, null); if (cola(ctx, "colav").none { it.huella == c.huella }) guardarCola(ctx, cola(ctx, "colav") + c, "colav"); retomar(ctx)
+        }
+        private fun vientos(ctx: VozService, p: Pedido) {
+            val c = p.cancion!!; var mal: String? = null; var hecho = false
+            try {
+                while (Seis.trabajando) { if (p.clave in cancelados) return; Thread.sleep(1000) }
+                val k = "v" + c.huella; val van = pc(ctx).getInt("van_$k", 0) + 1; if (van > 6) throw Exception("Android cerró la app varias veces con esta canción. Cierra otras apps e intenta otra vez.")
+                pc(ctx).edit().putInt("van_$k", van).commit(); var i = 0; var ult = ""
+                hecho = Vientos.separar(ctx, c, if (Mezcla.sonando) 2 else 4, { if (++i % 20 == 0) ctx.descansar(p); p.clave !in cancelados }) { v, t -> if (t != ult) { ult = t; estados[p.clave]?.put("p", v)?.put("txt", t); avisar(JSONObject().put("clave", p.clave).put("p", v).put("txt", t)); ctx.notificar(p.titulo, t, v) } }
+            } catch (e: Throwable) { android.util.Log.w("SEPJAT", "Vientos ${p.titulo}", e)
+                mal = when (e) { is OutOfMemoryError -> "Faltó memoria. Cierra otras apps e intenta otra vez."; is java.net.UnknownHostException, is java.net.SocketException, is java.net.SocketTimeoutException -> "Se cortó el internet al bajar el motor. Conéctate y toca el botón otra vez: sigue desde donde iba."; is ai.onnxruntime.OrtException -> "El motor no pudo trabajar, casi siempre por falta de memoria. Cierra otras apps e intenta otra vez."; else -> e.message ?: "No se pudo" } }
+            if (p.clave in cancelados) return
+            pc(ctx).edit().remove("van_v" + c.huella).apply(); quitar(ctx, c.huella, "colav"); if (mal != null) anotar(ctx, "v" + c.huella, mal)
+            estados.remove(p.clave); if (hecho) mandarLuego(c)
+            avisar(JSONObject().put("clave", p.clave).apply { if (mal != null) put("error", mal) else put("listo", true) })
+            ctx.aviso(if (mal != null) "⚠ No se pudieron separar las trompetas" else "🎺 Trompetas y violines listos", p.titulo + (mal?.let { ": $it" } ?: ""))
+        }
+        fun olvidar() { synchronized(filas) { filas[0].cola.clear() }; estados.keys.filter { it[0] == 's' || it[0] == 't' || it[0] == 'v' }.forEach { estados.remove(it) } }
         fun detenerTodo(ctx: Context) { cola(ctx).reversed().forEach { cancelarClave(ctx, "s" + it.huella) } }
 
         // ---- 🎸 lo separado se manda solo a Tablaturas JAT, después de separar todo lo que espera ("t" + huella)
@@ -131,7 +155,7 @@ class VozService : Service() {
         }
 
         fun cancelarClave(ctx: Context, clave: String) {
-            if (clave[0] == 's') quitar(ctx, clave.drop(1))
+            if (clave[0] == 's') quitar(ctx, clave.drop(1)); if (clave[0] == 'v') { quitar(ctx, clave.drop(1), "colav"); pc(ctx).edit().remove("van_$clave").apply() }
             fila(clave).cola.removeAll { it.clave == clave }
             cancelados.add(clave)
             if (estados.remove(clave) != null) avisar(JSONObject().put("clave", clave).put("cancelado", true))
@@ -201,7 +225,7 @@ class VozService : Service() {
         ultimo = startId
         try { if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(NOTIF, n) }
         catch (e: Exception) { android.util.Log.w("SEPJAT", "Servicio", e); stopSelf(startId); return START_NOT_STICKY }      // Android no lo dejó: sigue el vigilante (Noche)
-        if (intent == null) cola(this).filter { !estados.containsKey("s" + it.huella) }.forEach { encolar(Pedido(it.id, "s" + it.huella, it.completo, it)) }      // Android la cerró y la volvió a abrir
+        if (intent == null) encolarGuardadas(this)      // Android la cerró y la volvió a abrir
         if (wl == null) wl = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jat:voz").apply { setReferenceCounted(false) }
         val nada = synchronized(filas) {
             for (f in filas) if (!f.vivo && f.cola.isNotEmpty()) { f.vivo = true; Thread({ trabajar(f) }, "voz").start() }
@@ -234,6 +258,7 @@ class VozService : Service() {
             if (!estados.containsKey(p.clave)) continue
             cancelados.remove(p.clave); f.haciendo = p.titulo; wl?.acquire(3 * 3600_000L)
             if (p.clave[0] == 't') { mandar(this, p); continue }
+            if (p.clave[0] == 'v') { vientos(this, p); continue }
             val t0 = System.currentTimeMillis()
             try {
                 separar(p)

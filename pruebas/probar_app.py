@@ -164,6 +164,28 @@ toca('Volver a la lista'); toca('Himno a la alegría'); toca('Crear las 6 de una
 z = sh('ls /sdcard/Download/SeparadorJAT/Partituras/'); print(z); ok('(batería)' in z and '(voz)' in z and '(bajo)' in z, 'hay hoja de voz, bajo y batería'); adb('pull', '/sdcard/Download/SeparadorJAT/Partituras/' + busca('(batería)'), 'capturas/bateria.mxl')
 for t in ('Entendido',):
     if halla(t): toca(t)
+# 🎺 trompetas y violines: una canción sin nada en «Otros», y otra inventada con guitarra, trompeta y violín
+import numpy as np
+def baja(q): [sh('input swipe 100 1500 100 900 400') or time.sleep(.6) for _ in range(9) if not halla(q)]
+arriba(); baja('Separar trompetas'); foto('40_boton'); toca('Separar trompetas'); time.sleep(1); foto('41_aviso'); ok(bool(halla('Falta bajar una pieza')), 'avisa cuánto va a bajar'); toca('Bajar y separar')
+ok(espera(lambda: halla('casi en silencio'), 240), 'sin nada que separar, lo dice'); foto('42_silencio'); arriba(); toca('Volver a la lista')
+adb('push', 'pruebas/trompeta.mp3', '/sdcard/Music/')
+for _ in range(8):
+    escanea(); time.sleep(5); sh(f'am force-stop {P}'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4)
+    if halla('Trompeta y violín'): break
+n0 = len(logs('SEPARADA')); toca('Trompeta y violín'); toca('Separar en 6 pistas'); ok(espera(lambda: len(logs('SEPARADA')) > n0, 300), 'separa la canción con trompeta'); time.sleep(3); espera(lambda: logs('MANDADA Trompeta'), 120); time.sleep(2)
+arriba(); baja('Separar trompetas'); toca('Separar trompetas'); ok(not halla('Falta bajar'), 'el motor ya no se baja otra vez'); ok(espera(lambda: halla('Separando trompetas'), 60), 'dice cómo va'); foto('43_avance'); toca('Detener trompetas'); time.sleep(8); ok(not logs('VIENTOS'), 'se puede detener')
+baja('Separar trompetas'); toca('Separar trompetas'); sh('input keyevent HOME'); ok(espera(lambda: logs('VIENTOS'), 300), 'sigue y termina en segundo plano: ' + ' '.join(logs('VIENTOS')[-1:])[-90:]); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4)
+arriba(); foto('44_siete'); ok(bool(halla('Siete pistas')) and bool(halla('Solo Trompetas')) and bool(halla('Solo Violines y otros')), 'salen trompetas y violines'); toca('Solo Trompetas'); arriba(); toca('Tocar las pistas'); time.sleep(4); a = t_(); time.sleep(3); ok(a != t_(), 'suenan'); foto('45_solo_trompetas'); toca('Pausar'); toca('Oír todas', 2)
+D_ = '/sdcard/Download/JAT8D/Grabaciones separadas/'; w = next((l for l in sh(f'ls "{D_}"').splitlines() if l.startswith('Vientos ')), ''); adb('pull', D_ + w, '/tmp/w.m4a')
+def son(f, c): return np.frombuffer(sp.run(['ffmpeg', '-v', 'error', '-i', f, '-ac', str(c), '-ar', '16000', '-f', 's16le', '-'], capture_output=True).stdout, '<i2').reshape(-1, c).astype(float)
+W = son('/tmp/w.m4a', 2); R = [son(f'pruebas/solo_{q}.mp3', 1)[:, 0] for q in ('trompeta', 'violin')]; L_ = min(len(W), *map(len, R)) - 4000
+def par_(a, b): return max(abs(np.dot(a[2000:L_], b[2000 + d:L_ + d])) / np.sqrt(np.dot(a[2000:L_], a[2000:L_]) * np.dot(b[2000 + d:L_ + d], b[2000 + d:L_ + d])) for d in range(-900, 900))
+c_ = [[par_(W[:, k], r) for r in R] for k in (0, 1)]; ok(c_[0][0] > .8 and c_[0][0] > c_[0][1] + .3 and c_[1][1] > c_[1][0] + .2, f'parecido: trompetas {c_[0][0]:.2f} con la trompeta y {c_[0][1]:.2f} con el violín; violines {c_[1][1]:.2f} con el violín y {c_[1][0]:.2f} con la trompeta')
+ok(espera(lambda: len(logs('MANDADA Trompeta')) == 2, 120), 'vuelve a mandar a Tablaturas con las trompetas'); G_ = '/sdcard/Download/ReproductorJAT/Guitarras/'; adb('pull', G_ + next(l for l in sh(f'ls {G_}').splitlines() if 'Trompeta' in l), '/tmp/gt.m4a'); b = open('/tmp/gt.m4a', 'rb').read(); k = int.from_bytes(b[-12:-8], 'big'); import io
+x = zipfile.ZipFile(io.BytesIO(b[-12 - k:-12])).read('partitura.xml').decode(); ok(b.count(b'JATFINH1') == 1 and '<part-name>Trompetas' in x, 'en Tablaturas: ' + ', '.join(re.findall('<part-name>(.*?)<', x)))
+baja('Crear partitura de trompetas'); foto('46_partituras'); toca('Crear partitura de trompetas'); ok(espera(lambda: logs('PARTITURA (trompetas)'), 120), 'partitura de trompetas'); time.sleep(3)
+arriba(); toca('Volver a la lista'); toca('Himno a la alegría'); time.sleep(1)
 # varias canciones: se marcan, Android mata la app a la mitad y la lista sigue
 sh('input keyevent 4'); time.sleep(1); sh(f'am force-stop {P}')
 for k in (1, 2, 3): sp.run(f'ffmpeg -v error -y -ss {k * 3} -i pruebas/alegria.mp3 -t {11 + k} -metadata title="Lote {k}" -metadata artist="Prueba" -b:a 96k /tmp/lote{k}.mp3', shell=True, check=True); adb('push', f'/tmp/lote{k}.mp3', '/sdcard/Music/')

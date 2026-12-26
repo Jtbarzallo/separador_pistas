@@ -28,13 +28,13 @@ class Noche : JobService() {
                 while (!parar) {
                     if (!esHora()) { espera = -1; break }
                     if (caliente(this)) { espera = 15 * 60_000L; break }
-                    if (VozService.cola(this).isNotEmpty()) { espera = 20 * 60_000L; break }                     // primero lo que pidió Jorge
-                    if (Mezcla.sonando || Seis.trabajando) { espera = 10 * 60_000L; break }      // está escuchando música: no se la trabo
+                    if (VozService.hayCola(this)) { espera = 20 * 60_000L; break }                     // primero lo que pidió Jorge
+                    if (Mezcla.sonando || Seis.trabajando || Vientos.trabajando) { espera = 10 * 60_000L; break }      // está escuchando música: no se la trabo
                     val hechas = Pistas.leer(this, true); val malas = Seis.falladas(this); val media = Seis.aMedias(this)
                     if (Pistas.ocupa(this) > Pistas.LIMITE - 30_000_000L) { espera = -1; break }      // lleno: no borra lo ya hecho para poner otra
                     val s = todas.filter { it.huella !in hechas && it.huella !in malas }.sortedByDescending { it.huella == media }.firstOrNull()
                     if (s == null) { espera = -1; break }
-                    Seis.separar(this, s, 4) { !parar && VozService.cola(this).isEmpty() && System.currentTimeMillis() < hasta && esHora() && !Mezcla.sonando && !caliente(this) }
+                    Seis.separar(this, s, 4) { !parar && !VozService.hayCola(this) && System.currentTimeMillis() < hasta && esHora() && !Mezcla.sonando && !caliente(this) }
                     if (System.currentTimeMillis() >= hasta) break
                 }
             } catch (e: Throwable) { android.util.Log.w("SEPJAT", "Noche", e); espera = 10 * 60_000L }
@@ -45,14 +45,14 @@ class Noche : JobService() {
     
     /** 👀 Cada 15 minutos mira si quedó una lista de espera sin nadie trabajando (Android cerró la app) y la retoma. */
     private fun vigila(p: JobParameters): Boolean {
-        if (VozService.cola(this).isEmpty()) { vigilar(this, false); return false }
-        if (Seis.trabajando || VozService.estados.isNotEmpty()) return false
+        if (!VozService.hayCola(this)) { vigilar(this, false); return false }
+        if (Seis.trabajando || Vientos.trabajando || VozService.estados.isNotEmpty()) return false
         android.util.Log.i("SEPJAT", "VIGILANTE: retoma ${VozService.cola(this).size}")
         try { VozService.retomar(this) } catch (e: Exception) { VozService.olvidar(); return turno(p) }      // Android no deja abrir el servicio por detrás: trabaja aquí, por turnos
         return false
     }
     private fun turno(p: JobParameters): Boolean {
-        val hasta = System.currentTimeMillis() + 8 * 60_000L; val c = VozService.cola(this).first()
+        val hasta = System.currentTimeMillis() + 8 * 60_000L; val c = VozService.cola(this).firstOrNull() ?: return false
         Thread {
             try { if (Seis.separar(this, c, 4) { !parar && VozService.estados.isEmpty() && c in VozService.cola(this) && System.currentTimeMillis() < hasta && !caliente(this) }) VozService.quitar(this, c.huella) } catch (e: Throwable) { android.util.Log.w("SEPJAT", "Turno", e) }
             jobFinished(p, false)

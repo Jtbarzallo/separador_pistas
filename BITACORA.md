@@ -7,6 +7,26 @@ Cada cambio, de lo más nuevo a lo más antiguo. Antes de cada cambio se revisa 
 
 ---
 
+## 26 dic 2026 — 🎺 Trompetas y violines por separado
+**Pedido de Jorge:** en «Abrázame» (Alejandro Fernández) las trompetas y los violines salen juntos en «Otros». Quiere cada uno por su lado.
+
+**Lluvia de ideas → elegido:** un segundo motor que trabaja solo sobre «Otros» y saca los vientos; lo que queda son los violines y lo demás. Es el modelo «17_HP-Wind_Inst» de Ultimate Vocal Remover (Anjok07 y aufr33, licencia MIT). **Descartado:** el modelo de 53 instrumentos (pide 16 GB de memoria de video), servicios en internet (pago y privacidad) y hacerlo sobre la canción entera (medido peor).
+
+**Más liviano:** 223 → 58 MB sin perder calidad; memoria 1240 → 510 MB con pedazos más cortos; las partes en silencio se saltan. No va dentro de la app: se baja una sola vez (modelos/vientos.onnx), así cada actualización no pesa más.
+
+**Medido en la PC, con trompeta, violín y guitarra inventados y pasando por los dos motores:** trompeta de 4,3 a 7,1 dB de limpieza; violín de −4,7 a 2,5 dB. Se cuela un poco de uno en otro. Falta medir el tiempo en el Redmi.
+
+**Respaldo:** archivo «Vientos …m4a» en Descargas/JAT8D/Grabaciones separadas, junto a las seis pistas, que no se tocan. Los dos sonidos sumados dan exactamente «Otros».
+
+**Checklist**
+- [x] Lluvia de ideas, licencia y lista de mejoras
+- [x] Cuentas en Java iguales a las del programa original (pruebas/ProbarBandas.java)
+- [x] Botón con explicación, aviso de los MB y de datos del celular
+- [x] Lista de espera guardada; se detiene y sigue donde iba
+- [x] Partitura de trompetas y de violines; llegan solas a Tablaturas JAT
+- [x] Prueba de punta a punta en Android simulado
+- [ ] Falta: que Jorge lo pruebe con «Abrázame»
+
 ## 26 dic 2026 — 🎸 Una sola tablatura con los instrumentos que elijas
 **Pedido de Jorge:** no lee partituras. En cada canción manda un instrumento distinto (en «Ingrato Amor», voz y guitarra; en otras, el teclado) y quiere escoger cuáles van, para aprenderlos en una sola tablatura.
 

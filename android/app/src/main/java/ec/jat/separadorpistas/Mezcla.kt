@@ -11,13 +11,14 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.net.Uri
 
-/** Toca las seis pistas juntas; cada una se puede callar al instante. */
-class Mezcla(private val ctx: Context, private val uri: Uri, private val alCambiar: () -> Unit) {
+/** Toca las pistas juntas; cada una se puede callar al instante. Con [vientos], «Otros» suena partido: 5 = violines y otros, 6 = trompetas. */
+class Mezcla(private val ctx: Context, private val uri: Uri, val vientos: Uri?, private val alCambiar: () -> Unit) {
     companion object { @Volatile var sonando = false }
-    val suena = BooleanArray(6) { true }
+    val n = if (vientos != null) 7 else 6
+    val suena = BooleanArray(n) { true }
     /** Las elegidas con "Solo": suenan juntas todas las que se marquen; sin ninguna, suena todo. */
-    val solo = BooleanArray(6)
-    fun elegir(i: Int) { solo[i] = !solo[i]; val hay = solo.any { it }; for (k in 0..5) suena[k] = !hay || solo[k] }
+    val solo = BooleanArray(n)
+    fun elegir(i: Int) { solo[i] = !solo[i]; val hay = solo.any { it }; for (k in 0 until n) suena[k] = !hay || solo[k] }
     fun callar(i: Int) { if (solo.any { it }) elegir(i) else suena[i] = !suena[i] }
     fun todas() { solo.fill(false); suena.fill(true) }
     @Volatile var tocando = false; private set
@@ -44,11 +45,11 @@ class Mezcla(private val ctx: Context, private val uri: Uri, private val alCambi
 
     private fun correr() {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
-        val M = 1024; val x = ShortArray(M * 6); val y = ShortArray(M * 2); val g = FloatArray(6) { if (suena[it]) 1f else 0f }
+        val M = 1024; val x = ShortArray(M * 6); val w = ShortArray(M * 2); val y = ShortArray(M * 2); val g = FloatArray(n) { if (suena[it]) 1f else 0f }
         val ps = ArrayList<Pistas.Par>(); var at: AudioTrack? = null
         try {
             for (i in 0..2) ps.add(Pistas.Par(ctx, uri, i))
-            total = ps[0].cuadros; if (cuadro >= total) cuadro = 0; ps.forEach { it.ir(cuadro) }
+            vientos?.let { ps.add(Pistas.Par(ctx, it, 0)) }; total = ps[0].cuadros; if (cuadro >= total) cuadro = 0; ps.forEach { it.ir(cuadro) }
             val min = AudioTrack.getMinBufferSize(Pistas.SR, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
             at = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(Pistas.SR).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
@@ -56,10 +57,10 @@ class Mezcla(private val ctx: Context, private val uri: Uri, private val alCambi
             while (tocando) {
                 if (ir >= 0) { cuadro = ir.coerceIn(0, total); ir = -1; ps.forEach { it.ir(cuadro) }; at.pause(); at.flush(); at.play() }
                 if (cuadro >= total) { cuadro = 0; break }
-                ps.forEachIndexed { i, p -> p.leer(x, i * 2, M) }
+                ps.forEachIndexed { i, p -> if (i < 3) p.leer(x, i * 2, M) else p.leer(w, 0, M, 2) }
                 for (i in 0 until M) {
                     var s = 0f
-                    for (k in 0..5) { g[k] += ((if (suena[k]) 1f else 0f) - g[k]) * .004f; s += x[i * 6 + k] * g[k] }
+                    for (k in 0 until n) { g[k] += ((if (suena[k]) 1f else 0f) - g[k]) * .004f; s += (if (vientos == null || k < 5) x[i * 6 + k] else w[i * 2 + 6 - k]) * g[k] }
                     val v = s.coerceIn(-32768f, 32767f).toInt().toShort(); y[2 * i] = v; y[2 * i + 1] = v
                 }
                 at.write(y, 0, M * 2); cuadro += M

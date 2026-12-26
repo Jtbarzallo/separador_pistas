@@ -17,6 +17,10 @@ Revisar esta lista antes de cada cambio y agregar aquí cada mejora nueva.
 ## Pendientes
 - [x] 🎸 Una sola tablatura con los instrumentos que se elijan (26 dic, idea de Jorge)
 - [x] 🎸 Lo separado llega solo a Tablaturas JAT (26 dic, idea de Jorge)
+- [x] 🎺 Trompetas y violines por separado (26 dic, idea de Jorge)
+- [ ] 🎺 Separar trompetas de varias canciones de una vez, y de noche (propuesta)
+- [ ] 🎸 Limpiar las trompetas que se cuelen en la pista de Guitarra (propuesta)
+- [ ] 🎻 Separar los violines del resto (acordeón, coros…) cuando haya un modelo que quepa en el celular (propuesta)
 - [ ] 📊 Decir en cada pista cuánto suena («Teclado: casi no suena»), para saber cuáles elegir (propuesta)
 - [ ] 🎼 Pasar a la partitura de guitarra el oído afinado en Tablaturas JAT (rasgueo 421 → 452 de 600)
 - [ ] 🎼 Partitura solo del punteo (con la pista de punteo ya separada)

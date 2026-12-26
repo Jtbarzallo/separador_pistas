@@ -64,7 +64,7 @@ object Pistas {
         while (orden.isNotEmpty() && ocupa(ctx) + bytes > LIMITE) {
             val e = orden.removeAt(0)
             try { ctx.contentResolver.delete(e.value.uri, null, null) } catch (x: Exception) { continue }     // de una instalación anterior: Android no deja
-            leer(ctx, true)
+            Vientos.leer(ctx)[e.key]?.let { try { ctx.contentResolver.delete(it, null, null) } catch (x: Exception) {} }; leer(ctx, true)
         }
     }
 
@@ -83,12 +83,12 @@ object Pistas {
             dec.flush(); ini = 0; fin = 0; finE = false; finS = false; primero = true; falta = cuadro
             ex.seekTo(maxOf(0, cuadro - 4096) * 1_000_000 / SR, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         }
-        fun leer(dst: ShortArray, canal: Int, n: Int) {
+        fun leer(dst: ShortArray, canal: Int, n: Int, ancho: Int = 6) {
             var k = 0
             while (k < n) {
                 if (ini == fin && !finS) sacar()
-                if (ini == fin) { if (finS) { while (k < n) { dst[k * 6 + canal] = 0; dst[k * 6 + canal + 1] = 0; k++ } }; continue }
-                dst[k * 6 + canal] = hay[ini++]; dst[k * 6 + canal + 1] = hay[ini++]; k++
+                if (ini == fin) { if (finS) { while (k < n) { dst[k * ancho + canal] = 0; dst[k * ancho + canal + 1] = 0; k++ } }; continue }
+                dst[k * ancho + canal] = hay[ini++]; dst[k * ancho + canal + 1] = hay[ini++]; k++
             }
         }
         private fun sacar() {

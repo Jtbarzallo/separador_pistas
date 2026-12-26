@@ -60,7 +60,7 @@ class MainActivity : Activity() {
     companion object {
         private var actual: WeakReference<MainActivity>? = null
         private const val REQ_PERMISO = 1; private const val REQ_XML = 2
-        val PISTAS = arrayOf("🎙️ Voz", "🎸 Bajo", "🥁 Batería", "🎹 Teclado", "🎸 Guitarra", "🎻 Otros")
+        val PISTAS = arrayOf("🎙️ Voz", "🎸 Bajo", "🥁 Batería", "🎹 Teclado", "🎸 Guitarra", "🎻 Otros", "🎺 Trompetas")
         private val TILDES = Regex("\\p{M}+")
         // audios de WhatsApp, notas de voz, grabadora y llamadas no son música (igual que JAT 8D)
         private val VOZ = Regex("whatsapp|voice ?note|voicenote|recordings?|grabaci|sound_recorder|call_rec|notificaci|ringtone|alarms", RegexOption.IGNORE_CASE)
@@ -99,14 +99,14 @@ class MainActivity : Activity() {
     private val TEXTO = Color.parseColor("#1F2328"); private val GRIS = Color.parseColor("#5F6670"); private val FONDO = Color.parseColor("#FBFBFC"); private val SUAVE = Color.parseColor("#E1F5EE"); private val OSCURO = Color.parseColor("#085041")
 
     private var todas = listOf<Cancion>(); private var vistas = listOf<Cancion>()
-    private var hechas = mapOf<String, Pistas.Hecha>(); private var hojas = listOf<Partituras.Hoja>()
+    private var hechas = mapOf<String, Pistas.Hecha>(); private var hojas = listOf<Partituras.Hoja>(); private var vientos = mapOf<String, Uri>()
     private var filtro = 0; private var abierta: Cancion? = null; private var mezcla: Mezcla? = null
     private var eligiendo = false; private val marcadas = LinkedHashSet<String>(); private lateinit var filaElegir: LinearLayout; private lateinit var btnElegir: Button; private lateinit var btnSeparar: Button
     private lateinit var panel: LinearLayout; private lateinit var txtPanel: TextView
     private var escribiendo: String? = null; private var escribeTxt = ""
     private lateinit var adaptador: Adaptador; private lateinit var txtResumen: TextView; private lateinit var buscar: EditText
     private lateinit var paginaLista: View; private lateinit var paginaCancion: ScrollView; private lateinit var filtros: List<Button>
-    private var barra: SeekBar? = null; private var tiempo: TextView? = null; private var play: Button? = null; private var txtAvance: TextView? = null; private var txtPunteo: TextView? = null
+    private var barra: SeekBar? = null; private var tiempo: TextView? = null; private var play: Button? = null; private var txtAvance: TextView? = null; private var txtPunteo: TextView? = null; private var txtVientos: TextView? = null
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -263,11 +263,11 @@ class MainActivity : Activity() {
         val app = applicationContext
         Thread {
             val l = try { leerMusica(app) } catch (e: Exception) { android.util.Log.w("SEPJAT", "Música", e); null }
-            val h = Pistas.leer(app, true); val p = Partituras.leer(app)
+            val h = Pistas.leer(app, true); val p = Partituras.leer(app); val v = Vientos.leer(app)
             if (l != null && alFrente) VozService.mandarPendientes(app, l.filter { it.huella in h })
             main.post { if (!isDestroyed) {
                 if (l == null) txtResumen.text = "No pude leer tu música. Cierra y abre la app."
-                else { val cambio = h.keys != hechas.keys || p.size != hojas.size; todas = l; hechas = h; hojas = p; filtrar(); if (cambio && abierta != null) pintarCancion() }
+                else { val cambio = h.keys != hechas.keys || p.size != hojas.size || v.keys != vientos.keys; todas = l; hechas = h; hojas = p; vientos = v; filtrar(); if (cambio && abierta != null) pintarCancion() }
             } }
         }.start()
     }
@@ -294,7 +294,7 @@ class MainActivity : Activity() {
 
     private fun pintarCancion() {
         val s = abierta ?: return; val h = hechas[s.huella]; val y = paginaCancion.scrollY
-        barra = null; tiempo = null; play = null; txtAvance = null; txtPunteo = null
+        barra = null; tiempo = null; play = null; txtAvance = null; txtPunteo = null; txtVientos = null
         val c = columna().apply { setPadding(dp(14), dp(6), dp(14), dp(24)) }
         c.addView(LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL
             addView(boton("←", FONDO, TEXTO).apply { textSize = 26f; contentDescription = "Volver a la lista"; setOnClickListener { cerrar() } }, LinearLayout.LayoutParams(dp(52), dp(52)))
@@ -312,8 +312,19 @@ class MainActivity : Activity() {
         paginaCancion.removeAllViews(); paginaCancion.addView(c); paginaCancion.post { paginaCancion.scrollTo(0, y) }
     }
 
-    private fun tarjetaPistas(s: Cancion, h: Pistas.Hecha) = tarjeta("Seis pistas").apply {
-        val m = mezcla ?: Mezcla(applicationContext, h.uri) { main.post { pintarPlay() } }.also { mezcla = it }
+    /** Con trompetas ya separadas, lo que queda en «Otros» son los violines y lo demás. */
+    private fun pista(i: Int) = if (i == 5 && abierta?.huella in vientos) "🎻 Violines y otros" else PISTAS[i]
+    /** El número de esa pista en la lista de partituras. */
+    private fun que(i: Int) = if (i == 6) 8 else if (i == 5 && abierta?.huella in vientos) 9 else i
+    private fun pedirVientos(s: Cancion) {
+        if (!Pistas.disponible()) { toast("Este celular no puede separar (necesita Android 10 y 64 bits)"); return }
+        val ya = { VozService.pedirVientos(this, s); toast("🎺 Empezó. Sigue aunque salgas de la app."); pintarCancion() }
+        if (Vientos.listo(this)) ya() else AlertDialog.Builder(this).setTitle("🎺 Falta bajar una pieza").setMessage("Para reconocer trompetas la app necesita bajar un motor de ${Vientos.MB} MB. Es solo esta vez; después trabaja sin internet." +
+            (if ((getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).isActiveNetworkMetered) "\n\n⚠ Ahora estás con los datos del celular: gastará ${Vientos.MB} MB de tu plan. Con WiFi no gasta." else "")).setPositiveButton("Bajar y separar") { _, _ -> ya() }.setNegativeButton("Ahora no", null).show()
+    }
+    private fun tarjetaPistas(s: Cancion, h: Pistas.Hecha) = tarjeta(if (s.huella in vientos) "Siete pistas" else "Seis pistas").apply {
+        if (mezcla != null && mezcla!!.vientos != vientos[s.huella]) { mezcla!!.cerrar(); mezcla = null }
+        val m = mezcla ?: Mezcla(applicationContext, h.uri, vientos[s.huella]) { main.post { pintarPlay() } }.also { mezcla = it }
         play = boton("", AZUL).apply { textSize = 19f; setOnClickListener { if (m.tocando) m.pausar() else m.tocar() } }; mas(play!!, 10)
         barra = SeekBar(this@MainActivity).apply { contentDescription = "Avance"; progressTintList = ColorStateList.valueOf(AZUL); thumbTintList = progressTintList; setPadding(dp(14), dp(12), dp(14), dp(8))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(b: SeekBar, v: Int, u: Boolean) {}; override fun onStartTrackingTouch(b: SeekBar) {}; override fun onStopTrackingTouch(b: SeekBar) { m.saltar(b.progress.toLong() * 1024) } }) }
@@ -321,24 +332,30 @@ class MainActivity : Activity() {
         val callar = ArrayList<Button>(); val solos = ArrayList<Button>()
         val cuales = texto("", 16f, OSCURO, true); val vuelve = boton("🔊 Oír todas", SUAVE, OSCURO)
         val una = boton("", VERDE).apply { contentDescription = "Hacer una sola tablatura" }; val paraQue = texto("", 15f, GRIS)
-        fun pintar() { for (i in 0..5) {
-            callar[i].text = if (m.suena[i]) "🔊 Suena" else "🔇 Callada"; callar[i].contentDescription = PISTAS[i].substringAfter(' ') + if (m.suena[i]) ": suena" else ": callada"
+        fun pintar() { for (i in 0 until m.n) {
+            callar[i].text = if (m.suena[i]) "🔊 Suena" else "🔇 Callada"; callar[i].contentDescription = pista(i).substringAfter(' ') + if (m.suena[i]) ": suena" else ": callada"
             callar[i].background = caja(if (m.suena[i]) SUAVE else Color.parseColor("#ECEDEF")); callar[i].setTextColor(if (m.suena[i]) OSCURO else GRIS)
             solos[i].text = if (m.solo[i]) "✔ Solo" else "Solo"; solos[i].background = caja(if (m.solo[i]) AZUL else SUAVE); solos[i].setTextColor(if (m.solo[i]) Color.WHITE else OSCURO) }
-            val van = (0..5).filter { m.suena[it] }.map { PISTAS[it].substringAfter(' ') }
-            cuales.text = if (van.size == 6) "Toca Solo en una, dos o más pistas para oírlas juntas." else if (van.isEmpty()) "Todas calladas" else "Suenan: " + van.joinToString(" + ")
-            vuelve.visibility = if (van.size == 6) View.GONE else View.VISIBLE
-            val q = van.filter { it != "Batería" }; una.text = if (van.size == 6 || q.isEmpty()) "🎸 Hacer una sola tablatura" else "🎸 Hacer tablatura: " + q.joinToString(" + ")
-            paraQue.text = "Junta los instrumentos que elegiste en una sola tablatura para tu guitarra. Se abre en Tablaturas JAT." + if (van.size < 6 && "Batería" in van) " La batería no entra: no tiene notas para tocar." else "" }
+            val van = (0 until m.n).filter { m.suena[it] }.map { pista(it).substringAfter(' ') }
+            cuales.text = if (van.size == m.n) "Toca Solo en una, dos o más pistas para oírlas juntas." else if (van.isEmpty()) "Todas calladas" else "Suenan: " + van.joinToString(" + ")
+            vuelve.visibility = if (van.size == m.n) View.GONE else View.VISIBLE
+            val q = van.filter { it != "Batería" }; una.text = if (van.size == m.n || q.isEmpty()) "🎸 Hacer una sola tablatura" else "🎸 Hacer tablatura: " + q.joinToString(" + ")
+            paraQue.text = "Junta los instrumentos que elegiste en una sola tablatura para tu guitarra. Se abre en Tablaturas JAT." + if (van.size < m.n && "Batería" in van) " La batería no entra: no tiene notas para tocar." else "" }
         mas(cuales, 8)
-        for (i in 0..5) {
+        for (i in 0 until m.n) {
             callar.add(boton("", SUAVE).apply { textSize = 15f; setOnClickListener { m.callar(i); pintar() } })
-            solos.add(boton("Solo", SUAVE).apply { textSize = 15f; contentDescription = "Solo " + PISTAS[i].substringAfter(' '); setOnClickListener { m.elegir(i); pintar() } })
-            mas(LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; addView(texto(PISTAS[i], 18f, TEXTO, true), LinearLayout.LayoutParams(0, -2, 1f)); addView(solos[i], LinearLayout.LayoutParams(dp(86), -2)); addView(callar[i], LinearLayout.LayoutParams(dp(112), -2).apply { marginStart = dp(6) }) }, 6)
+            solos.add(boton("Solo", SUAVE).apply { textSize = 15f; contentDescription = "Solo " + pista(i).substringAfter(' '); setOnClickListener { m.elegir(i); pintar() } })
+            mas(LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; addView(texto(pista(i), 18f, TEXTO, true), LinearLayout.LayoutParams(0, -2, 1f)); addView(solos[i], LinearLayout.LayoutParams(dp(86), -2)); addView(callar[i], LinearLayout.LayoutParams(dp(112), -2).apply { marginStart = dp(6) }) }, 6)
         }
+        val ev = "v" + s.huella
+        if (m.n == 7) { val k = Vientos.cuanto(this@MainActivity, s.huella); mas(texto(if (k in 0..2) "En esta canción casi no hay trompetas: esa pista suena muy bajito." else "En Trompetas también entran saxofón, flauta y otros instrumentos de soplar. Puede colarse un poco de uno en otro.", 15f, GRIS), 8) }
+        else if (VozService.estados.containsKey(ev)) { txtVientos = texto(VozService.texto(ev), 17f, NARANJA, true); mas(txtVientos!!, 10); mas(boton("✖ Detener", NARANJA).apply { contentDescription = "Detener trompetas"; setOnClickListener { VozService.cancelarClave(this@MainActivity, ev); toast("Detenido. Si lo pides otra vez, sigue desde donde quedó."); pintarCancion() } }, 8) }
+        else { VozService.motivo(this@MainActivity, ev)?.let { mas(texto("⚠ $it", 16f, NARANJA, true), 10) }
+            mas(boton("🎺 Separar trompetas y violines", AZUL).apply { setOnClickListener { pedirVientos(s) } }, 10)
+            mas(texto("¿En «Otros» se oyen trompetas y violines juntos? Este botón los pone cada uno por su lado. Tarda varios minutos.", 15f, GRIS), 6) }
         mas(vuelve.apply { setOnClickListener { m.todas(); pintar() } }, 10)
         if (escribiendo == s.huella) mas(texto("⏳ $escribeTxt", 17f, NARANJA, true), 14)
-        else { mas(una.apply { textSize = 19f; setOnClickListener { val q = (0..5).filter { m.suena[it] && it != 2 }
+        else { mas(una.apply { textSize = 19f; setOnClickListener { val q = (0 until m.n).filter { m.suena[it] && it != 2 }.map { que(it) }
             if (m.suena.all { it }) AlertDialog.Builder(this@MainActivity).setTitle("Elige los instrumentos").setMessage("Toca «Solo» en los que quieras aprender, por ejemplo Voz y Guitarra. Escúchalos juntos y, si te gusta, toca este botón otra vez.").setPositiveButton("Entendido", null).show()
             else if (q.isEmpty()) toast("Elige un instrumento con notas: voz, bajo, teclado, guitarra u otros") else unaSola(s, q) } }, 14); mas(paraQue, 6) }
         val g = VozService.buscar(this@MainActivity, "g" + s.clave)
@@ -352,7 +369,7 @@ class MainActivity : Activity() {
         if (m.total > 0) { b.max = (m.total / 1024).toInt(); if (!b.isPressed) b.progress = (m.cuadro / 1024).toInt(); tiempo?.text = "${mmss(m.cuadro)} / ${mmss(m.total)}" }
     }
     private fun mmss(c: Long) = (c / Pistas.SR).let { "%d:%02d".format(it / 60, it % 60) }
-    private val reloj = object : Runnable { override fun run() { avance(); if (abierta == null) pintarPanel(); abierta?.let { s -> decir(txtAvance, "s" + s.huella); decir(txtPunteo, "p" + s.clave) }; main.postDelayed(this, 500) } }
+    private val reloj = object : Runnable { override fun run() { avance(); if (abierta == null) pintarPanel(); abierta?.let { s -> decir(txtAvance, "s" + s.huella); decir(txtPunteo, "p" + s.clave); decir(txtVientos, "v" + s.huella) }; main.postDelayed(this, 500) } }
 
     private fun decir(t: TextView?, clave: String) { val x = VozService.texto(clave); if (t != null && x.isNotEmpty() && t.text.toString() != x) t.text = x }
 
@@ -362,9 +379,9 @@ class MainActivity : Activity() {
     }
     fun alAviso(json: String) {
         val o = try { JSONObject(json) } catch (e: Exception) { return }
-        val s = abierta; val mia = s != null && (o.optString("clave").let { it == "s" + s.huella || it == "t" + s.huella } || o.optString("clave").drop(1) == s.clave)
+        val s = abierta; val mia = s != null && (o.optString("clave").let { it == "s" + s.huella || it == "t" + s.huella || it == "v" + s.huella } || o.optString("clave").drop(1) == s.clave)
         if (o.has("error")) toast("⚠ " + o.optString("error"))
-        if (o.optBoolean("listo")) { cargar(); if (mia) pintarCancion() } else if (o.has("p")) { if (mia && (if (o.optString("clave")[0] == 'p') txtPunteo else txtAvance) == null) pintarCancion(); if (s == null) { pintarPanel(); adaptador.notifyDataSetChanged() } } else { if (mia) pintarCancion(); adaptador.notifyDataSetChanged() }
+        if (o.optBoolean("listo")) { cargar(); if (mia) pintarCancion() } else if (o.has("p")) { if (mia && (when (o.optString("clave")[0]) { 'p' -> txtPunteo; 'v' -> txtVientos; else -> txtAvance }) == null) pintarCancion(); if (s == null) { pintarPanel(); adaptador.notifyDataSetChanged() } } else { if (mia) pintarCancion(); adaptador.notifyDataSetChanged() }
     }
 
     // ---------------- partituras ----------------
@@ -376,9 +393,11 @@ class MainActivity : Activity() {
         if (escribiendo == s.huella) mas(texto("⏳ $escribeTxt", 17f, NARANJA, true), 10)
         else if (s.huella in hechas) {
             mas(texto("✍ La app escucha una pista y escribe sus notas. ¿De cuál la quieres?", 17f, TEXTO, true), 14)
+            val con = s.huella in vientos
             fun b(t: String, que: Int) = boton(t, MORADO).apply { contentDescription = "Crear partitura de " + Partituras.QUE[que]; setOnClickListener { crear(s, listOf(que)) } }
-            for (k in 0..4 step 2) mas(fila(b(PISTAS[k], k), b(PISTAS[k + 1], k + 1)), 8)
-            mas(boton("✍ Crear las 6 de una vez", VERDE).apply { setOnClickListener { crear(s, (0..5).toList()) } }, 8)
+            for (k in 0..4 step 2) mas(fila(b(PISTAS[k], k), b(if (k == 4 && con) "🎻 Violines" else PISTAS[k + 1], que(k + 1))), 8)
+            if (con) mas(b(PISTAS[6], 8), 8)
+            mas(boton("✍ Crear las ${if (con) 7 else 6} de una vez", VERDE).apply { setOnClickListener { crear(s, (0..(if (con) 6 else 5)).map { que(it) }) } }, 8)
             mas(texto("O varias pistas juntas en una sola hoja:", 16f, GRIS), 12)
             mas(fila(b("🎤 Voz y bajo", 6), b("🎹 Piano", 7)), 6)
             mas(texto("¿No lees partituras? Más abajo, en Guitarra, toca «🎓 Aprender a tocarla»: te enseña sin notas.", 16f, OSCURO, true), 10)
