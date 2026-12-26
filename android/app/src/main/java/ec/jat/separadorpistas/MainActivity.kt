@@ -123,7 +123,8 @@ class MainActivity : Activity() {
         contentResolver.registerContentObserver(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, cambios)
         if (tienePermiso()) { cargar(); Noche.revisar(this) }; main.post(reloj)
     }
-    override fun onStop() { alFrente = false; mezcla?.pausar(); contentResolver.unregisterContentObserver(cambios); main.removeCallbacks(otraVez); main.removeCallbacks(reloj); super.onStop() }
+    override fun onPause() { alFrente = false; super.onPause() }
+    override fun onStop() { mezcla?.pausar(); contentResolver.unregisterContentObserver(cambios); main.removeCallbacks(otraVez); main.removeCallbacks(reloj); super.onStop() }
     override fun onDestroy() { mezcla?.cerrar(); if (actual?.get() === this) actual = null; super.onDestroy() }
     @Deprecated("Botón atrás")
     override fun onBackPressed() { if (abierta != null) cerrar() else if (eligiendo) { eligiendo = false; filtrar() } else moveTaskToBack(true) }

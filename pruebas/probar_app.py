@@ -155,7 +155,7 @@ if 'ec.jat.tablaturas' in sh('pm list packages'):
     [sh('input keyevent 4') or time.sleep(1.5) for _ in range(2)]; [sh('input swipe 100 1500 100 900 400') for _ in range(2)]
     if toca('Escoger instrumentos', 8): ok(espera(lambda: halla('Hacer mi pista final'), 30), 'en Tablaturas se escogen los instrumentos'); foto('38b_mesa')
     # otra combinación sale rápido (ya escuchó) y, si uno se va a otra app, se abre al volver
-    sh('input keyevent 3'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(2); arriba(); toca('Solo Bajo', 1); t0 = time.time(); toca('Hacer una sola tablatura', 2); sh('input keyevent 3'); ok(espera(lambda: len(logs('JUNTAS')) == 2, 60), f'otra combinación: {time.time() - t0:.0f} s'); time.sleep(2); ok(not en_tab(), 'no salta encima de otra app'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(5); ok(en_tab(), 'al volver se abre la tablatura'); foto('39_vuelve')
+    sh('input keyevent 3'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(2); arriba(); toca('Solo Bajo', 1); t0 = time.time(); [sh('input swipe 100 1500 100 900 400') or time.sleep(.7) for _ in range(3) if not halla('Hacer una sola tablatura')]; b_ = halla('Hacer una sola tablatura'); sh(f'input tap {(b_[0]+b_[2])//2} {(b_[1]+b_[3])//2}; input keyevent 3'); ok(espera(lambda: len(logs('JUNTAS')) == 2, 60), f'otra combinación: {time.time() - t0:.0f} s'); time.sleep(2); ok(not en_tab(), 'no salta encima de otra app'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(5); ok(en_tab(), 'al volver se abre la tablatura'); foto('39_vuelve')
     sh('input keyevent 3'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(2)
 else: ok(False, 'Tablaturas JAT no se pudo instalar en el simulador')
 arriba()
