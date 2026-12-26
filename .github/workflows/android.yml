@@ -26,6 +26,11 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk ../SeparadorPistasJAT.apk
           gradle assembleRelease -Pabi=x86_64 2>&1 | tail -3
           cp app/build/outputs/apk/release/app-release.apk ../prueba.apk; gradle --stop; ls -l ../*.apk
+      - name: Tablaturas JAT para el Android simulado (prueba de las dos apps juntas)
+        run: |
+          git clone -q --depth 1 https://github.com/Jtbarzallo/tablaturas_jat /tmp/tab; cd /tmp/tab/android
+          GITHUB_RUN_NUMBER=9999 gradle assembleRelease -Pabi=x86_64 2>&1 | tail -3; gradle --stop
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/tablaturas.apk"
       - name: Permitir el Android simulado
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
