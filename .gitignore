@@ -30,3 +30,4 @@ android/captures/
 Thumbs.db
 __pycache__/
 !android/app/src/main/assets/seis.onnx
+!modelos/*.onnx

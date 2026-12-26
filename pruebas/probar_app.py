@@ -69,7 +69,7 @@ toca('Tocar las pistas'); time.sleep(4); a = t_(); time.sleep(4); b = t_(); ok(a
 toca('Solo Voz'); time.sleep(1); foto('7_solo_voz'); ok(bool(halla('Bajo: callada')) and bool(halla('Voz: suena')), 'solo la voz')
 toca('Solo Guitarra'); time.sleep(1); foto('7b_dos_juntas'); ok(bool(halla('Suenan: Voz + Guitarra')) and bool(halla('Bajo: callada')), 'dos pistas a la vez'); ok(bool(halla('🎸 Hacer tablatura: Voz + Guitarra')), 'ofrece una sola tablatura con esas dos'); foto('7c_una_sola'); toca('Hacer una sola tablatura', 2); ok(bool(halla('Falta Tablaturas JAT')), 'sin Tablaturas JAT, ofrece descargarla (una sola)'); toca('Ahora no'); arriba(); toca('Solo Batería'); ok(bool(halla('Suenan: Voz + Batería + Guitarra')), 'tres pistas a la vez'); toca('Solo Voz'); ok(bool(halla('Suenan: Batería + Guitarra')), 'quita una y siguen las otras')
 toca('Oír todas', 2); ok(bool(halla('Bajo: suena')), 'vuelven todas'); q = barra(); sh(f'input tap {q[0]+(q[2]-q[0])*3//4} {(q[1]+q[3])//2}'); time.sleep(2); c = t_(); ok(c.startswith('0:3'), 'salta: ' + c); toca('Pausar')
-toca('Crear partitura de voz y bajo', 5); time.sleep(1); foto('8_escribiendo'); ok(espera(lambda: logs('PARTITURA Himno'), 120), 'escribe la partitura: ' + ' '.join(logs('PARTITURA Himno')[-1:])[-80:]); time.sleep(3)
+toca('Crear partitura de voz y bajo', 7); time.sleep(1); foto('8_escribiendo'); ok(espera(lambda: logs('PARTITURA Himno'), 120), 'escribe la partitura: ' + ' '.join(logs('PARTITURA Himno')[-1:])[-80:]); time.sleep(3)
 z = sh('ls /sdcard/Download/SeparadorJAT/Partituras/').strip(); ok(z.startswith(f'Partitura {hue}') and z.endswith('.mxl'), 'archivo: ' + z); adb('pull', '/sdcard/Download/SeparadorJAT/Partituras/' + z, '/tmp/p.mxl')
 x = zipfile.ZipFile('/tmp/p.mxl').read('partitura.xml').decode(); r = ET.fromstring(x); ns = [[int(12*(int(n.find('pitch/octave').text)+1)) + dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11)[n.find('pitch/step').text] + int(n.findtext('pitch/alter', '0')) for n in p.iter('note') if n.find('pitch') is not None and 'stop' not in [t.get('type') for t in n.findall('tie')]] for p in r.findall('part')]
 import difflib
@@ -99,7 +99,7 @@ while len(b_) < 2: sh('input swipe 100 1500 100 1000 400'); time.sleep(.7); b_ =
 foto('21_botones'); k_ = list(map(int, re.findall(r'\d+', b_[-1].get('bounds')))); sh(f'input tap {(k_[0]+k_[2])//2} {(k_[1]+k_[3])//2}'); ok(espera(lambda: len(logs('PARTITURA DIBUJADA')) > n0, 60) and 'DIBUJADA: -1' not in logs('PARTITURA DIBUJADA')[-1], 'se ve la de piano'); time.sleep(2); foto('22_piano'); toca('Cerrar partitura')
 # el punteo no espera a que terminen las otras canciones
 arriba(); toca('Volver a la lista'); toca('Canción de JAT 8D'); toca('Separar en 6 pistas'); ok(espera(lambda: halla('Separando') or halla('Preparando'), 60), 'otra canción se está separando'); arriba(); toca('Volver a la lista'); toca('Himno a la alegría')
-toca('Separar punteo y rasgueo', 6); time.sleep(1); foto('13a_punteo'); ok(espera(lambda: logs('LISTO p Himno'), 120), 'punteo y rasgueo termina: ' + ' '.join(logs('LISTO p')[-1:])[-60:]); ok(not logs('SEPARADA Canción'), 'sin esperar a la otra canción'); time.sleep(3)
+toca('Separar punteo y rasgueo', 9); time.sleep(1); foto('13a_punteo'); ok(espera(lambda: logs('LISTO p Himno'), 120), 'punteo y rasgueo termina: ' + ' '.join(logs('LISTO p')[-1:])[-60:]); ok(not logs('SEPARADA Canción'), 'sin esperar a la otra canción'); time.sleep(3)
 ok(sh('ls /sdcard/Download/ReproductorJAT/Punteos/ /sdcard/Download/ReproductorJAT/Rasgueos/').count('.m4a') == 2, 'guarda los dos archivos')
 arriba(); toca('Volver a la lista'); toca('Canción de JAT 8D'); toca('Detener'); time.sleep(15); ok('Seis pistas listas: Prueba' not in sh('dumpsys notification --noredact') and 'Seis pistas listas: Canción' not in sh('dumpsys notification --noredact'), 'al detener no dice que está lista'); toca('Volver a la lista'); toca('Himno a la alegría'); [sh('input swipe 100 1500 100 900 400') for _ in range(12)]; time.sleep(1); ok(bool(halla('Escuchar punteo y rasgueo')), 'quedan listos para escuchar')
 # onda con lupa: arrastrar, imán, notas, varias marcas, repetir, respaldo y volver a separar
@@ -116,7 +116,7 @@ toca('Punteo', 0); ok(espera(lambda: logs('ONDA p lista'), 60), 'onda del punteo
 def aj():
     z = sh('ls /sdcard/Download/ReproductorJAT/Punteos/').strip().splitlines()[0]; adb('pull', '/sdcard/Download/ReproductorJAT/Punteos/' + z, '/tmp/pu.m4a'); import json; b = open('/tmp/pu.m4a', 'rb').read(); i = b.rfind(b'freeJATAJUSTES'); return json.loads(b[i+14:]) if i > 0 else {}
 j = aj(); ok(len(j.get('ejemplos', [])) == 2 and len(j.get('fallos', [])) == 1 and -.02 < j['ejemplos'][0][0] - u1 < .12, f"marca justo en la línea ({u1}) y respaldo dentro del archivo: {j.get('ejemplos')} {j.get('fallos')}"); ok(sp.run(['ffmpeg', '-v', 'error', '-i', '/tmp/pu.m4a', '-f', 'null', '-'], capture_output=True).returncode == 0, 'el archivo sigue sano')
-toca('Escuchar punteo y rasgueo', 5); time.sleep(3); ok(marcadas().endswith(': 3'), 'al volver recuerda las marcas'); toca('Volver a separar con estas marcas', 6); ok(espera(lambda: len(logs('LISTO p Himno')) == 2, 120), 'vuelve a separar con las marcas: ' + ' '.join(logs('PUNTEO en')[-1:])[-70:]); j = aj()
+toca('Escuchar punteo y rasgueo', 8); time.sleep(3); ok(marcadas().endswith(': 3'), 'al volver recuerda las marcas'); toca('Volver a separar con estas marcas', 6); ok(espera(lambda: len(logs('LISTO p Himno')) == 2, 120), 'vuelve a separar con las marcas: ' + ' '.join(logs('PUNTEO en')[-1:])[-70:]); j = aj()
 ok(any(x[0] <= j['ejemplos'][0][0] + .3 and x[1] >= j['ejemplos'][0][0] + 2.5 for x in j['tramos']), f"lo marcado queda como punteo: {j['tramos'][:4]}"); time.sleep(3)
 foto('13_guitarra'); arriba(); toca('Volver a la lista'); toca('Partituras'); tx = ' '.join(n.get('text', '') for n in nodos()); ok('Himno' in tx and 'Canción de JAT 8D' not in tx, 'filtro Partituras'); foto('14_filtro'); toca('Todas')
 # lo que separa JAT 8D aparece solo aquí
@@ -160,7 +160,7 @@ if 'ec.jat.tablaturas' in sh('pm list packages'):
 else: ok(False, 'Tablaturas JAT no se pudo instalar en el simulador')
 arriba()
 # las seis partituras de una vez
-toca('Volver a la lista'); toca('Himno a la alegría'); toca('Crear las 6 de una vez', 7); time.sleep(2); foto('25_seis'); ok(espera(lambda: logs('de 6') and 'ESCRITAS' in logs('de 6')[-1], 400), 'escribe las seis: ' + ' '.join(logs('ESCRITAS')[-1:])[-30:]); time.sleep(3); foto('26_seis_listas')
+toca('Volver a la lista'); toca('Himno a la alegría'); toca('Crear las 6 de una vez', 9); time.sleep(2); foto('25_seis'); ok(espera(lambda: logs('de 6') and 'ESCRITAS' in logs('de 6')[-1], 400), 'escribe las seis: ' + ' '.join(logs('ESCRITAS')[-1:])[-30:]); time.sleep(3); foto('26_seis_listas')
 z = sh('ls /sdcard/Download/SeparadorJAT/Partituras/'); print(z); ok('(batería)' in z and '(voz)' in z and '(bajo)' in z, 'hay hoja de voz, bajo y batería'); adb('pull', '/sdcard/Download/SeparadorJAT/Partituras/' + busca('(batería)'), 'capturas/bateria.mxl')
 for t in ('Entendido',):
     if halla(t): toca(t)

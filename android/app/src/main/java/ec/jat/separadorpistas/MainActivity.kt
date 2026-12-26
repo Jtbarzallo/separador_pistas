@@ -347,12 +347,6 @@ class MainActivity : Activity() {
             solos.add(boton("Solo", SUAVE).apply { textSize = 15f; contentDescription = "Solo " + pista(i).substringAfter(' '); setOnClickListener { m.elegir(i); pintar() } })
             mas(LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; addView(texto(pista(i), 18f, TEXTO, true), LinearLayout.LayoutParams(0, -2, 1f)); addView(solos[i], LinearLayout.LayoutParams(dp(86), -2)); addView(callar[i], LinearLayout.LayoutParams(dp(112), -2).apply { marginStart = dp(6) }) }, 6)
         }
-        val ev = "v" + s.huella
-        if (m.n == 7) { val k = Vientos.cuanto(this@MainActivity, s.huella); mas(texto(if (k in 0..2) "En esta canción casi no hay trompetas: esa pista suena muy bajito." else "En Trompetas también entran saxofón, flauta y otros instrumentos de soplar. Puede colarse un poco de uno en otro.", 15f, GRIS), 8) }
-        else if (VozService.estados.containsKey(ev)) { txtVientos = texto(VozService.texto(ev), 17f, NARANJA, true); mas(txtVientos!!, 10); mas(boton("✖ Detener", NARANJA).apply { contentDescription = "Detener trompetas"; setOnClickListener { VozService.cancelarClave(this@MainActivity, ev); toast("Detenido. Si lo pides otra vez, sigue desde donde quedó."); pintarCancion() } }, 8) }
-        else { VozService.motivo(this@MainActivity, ev)?.let { mas(texto("⚠ $it", 16f, NARANJA, true), 10) }
-            mas(boton("🎺 Separar trompetas y violines", AZUL).apply { setOnClickListener { pedirVientos(s) } }, 10)
-            mas(texto("¿En «Otros» se oyen trompetas y violines juntos? Este botón los pone cada uno por su lado. Tarda varios minutos.", 15f, GRIS), 6) }
         mas(vuelve.apply { setOnClickListener { m.todas(); pintar() } }, 10)
         if (escribiendo == s.huella) mas(texto("⏳ $escribeTxt", 17f, NARANJA, true), 14)
         else { mas(una.apply { textSize = 19f; setOnClickListener { val q = (0 until m.n).filter { m.suena[it] && it != 2 }.map { que(it) }
@@ -361,6 +355,12 @@ class MainActivity : Activity() {
         val g = VozService.buscar(this@MainActivity, "g" + s.clave)
         if (VozService.estados.containsKey("t" + s.huella)) mas(texto("⏳ Sus pistas van en camino a Tablaturas JAT. Se hace solo.", 16f, NARANJA, true), 10)
         else if (g != null && Partituras.enTablaturas(this@MainActivity, g)) mas(texto("✔ Sus pistas ya están en Tablaturas JAT, para escoger allá.", 16f, OSCURO, true), 10)
+        val ev = "v" + s.huella
+        if (m.n == 7) { val k = Vientos.cuanto(this@MainActivity, s.huella); mas(texto(if (k in 0..2) "En esta canción casi no hay trompetas: esa pista suena muy bajito." else "En Trompetas también entran saxofón, flauta y otros instrumentos de soplar. Puede colarse un poco de uno en otro.", 15f, GRIS), 8) }
+        else if (VozService.estados.containsKey(ev)) { txtVientos = texto(VozService.texto(ev), 17f, NARANJA, true); mas(txtVientos!!, 10); mas(boton("✖ Detener", NARANJA).apply { contentDescription = "Detener trompetas"; setOnClickListener { VozService.cancelarClave(this@MainActivity, ev); toast("Detenido. Si lo pides otra vez, sigue desde donde quedó."); pintarCancion() } }, 8) }
+        else { VozService.motivo(this@MainActivity, ev)?.let { mas(texto("⚠ $it", 16f, NARANJA, true), 10) }
+            mas(boton("🎺 Separar trompetas y violines", AZUL).apply { setOnClickListener { pedirVientos(s) } }, 10)
+            mas(texto("¿En «Otros» se oyen trompetas y violines juntos? Este botón los pone cada uno por su lado. Tarda varios minutos.", 15f, GRIS), 6) }
         pintar(); pintarPlay()
     }
     private fun pintarPlay() { play?.text = if (mezcla?.tocando == true) "❚❚  Pausar" else "▶  Tocar las pistas"; avance() }
