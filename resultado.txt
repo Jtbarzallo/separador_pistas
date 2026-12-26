@@ -1,0 +1,86 @@
+OK  salen las canciones y no los audios de WhatsApp
+OK  empieza sin bajar nada
+OK  separa sin internet
+OK  se detiene, sigue y termina con la app en segundo plano: 8  6823 I SEPJAT  : SEPARADA Himno a la alegría: 41 s de música en 58 s, 2509 KB
+OK  no empezó de nuevo
+OK  muestra las seis pistas
+OK  archivo donde lo busca JAT 8D: ['Pistas 6abdd1f73397 - Himno a la alegría.m4a']
+OK  guitarra donde la busca Tablaturas: Guitarra f7325afc - Himno a la alegría - Beethoven.m4a
+OK  suenan las pistas: 0:04 / 0:41 → 0:08 / 0:41
+OK  solo la voz
+OK  dos pistas a la vez
+OK  ofrece una sola tablatura con esas dos
+OK  sin Tablaturas JAT, ofrece descargarla (una sola)
+OK  tres pistas a la vez
+OK  quita una y siguen las otras
+OK  vuelven todas
+OK  salta: 0:33 / 0:41
+OK  escribe la partitura: JAT  : PARTITURA Himno a la alegría: 64 notas de voz, 64 de bajo, 100 por minuto
+OK  archivo: Partitura 6abdd1f73397 - Himno a la alegría (voz y bajo).mxl
+OK  voz: 60 de 60 notas correctas en el celular
+OK  bajo: 64 de 64 notas correctas en el celular
+OK  se ve la partitura
+OK  sin MuseScore instalado no se cae
+OK  partitura de piano: ITURA (piano) Himno a la alegría: 195 notas, 16 cambios de acorde, 100 por minuto, en 14 s
+OK  dos pentagramas, 192 notas, acordes ['C', 'G', 'C', 'G', 'C', 'G', 'C', 'G', 'C', 'G', 'C', 'G', 'C', 'G', 'C', 'G']
+OK  se ve la de piano
+OK  otra canción se está separando
+OK  punteo y rasgueo termina: 2 I SEPJAT  : LISTO p Himno a la alegría - Beethoven en 14 s
+OK  sin esperar a la otra canción
+OK  guarda los dos archivos
+OK  al detener no dice que está lista
+OK  quedan listos para escuchar
+OK  dibuja la onda: JAT  : ONDA g lista: 206 notas
+OK  se arrastra con el dedo: 0.0 → 3.7
+OK  nota siguiente y anterior: 3.7 3.8 3.8 3.8
+OK  mueve una décima
+OK  no marca dos veces lo mismo
+OK  la barra lleva lejos: 22.8
+OK  dos partes marcadas a la vez
+OK  tres partes
+OK  repite el pedazo: 34.3
+OK  toca desde la línea
+OK  pausa
+OK  acorta una y borra otra sin tocar las demás
+OK  onda del punteo
+OK  marca justo en la línea (3.6) y respaldo dentro del archivo: [[3.62, 3], [31.3, 4]] [{'t': 35.74, 'l': 2, 'tipo': 'nohay'}]
+OK  el archivo sigue sano
+OK  al volver recuerda las marcas
+OK  vuelve a separar con las marcas: 921  5438  8172 I SEPJAT  : PUNTEO en 9 tramos · aprendido de 2 partes
+OK  lo marcado queda como punteo: [[3.6, 6.6], [7.5, 11.1], [12, 14.6], [18.7, 19]]
+OK  filtro Partituras
+OK  lo que separó JAT 8D aparece solo
+OK  prepara sola la guitarra para Tablaturas
+OK  trabajo nocturno programado
+OK  al reabrir recuerda todo
+OK  separa la canción de guitarra
+OK  partitura de guitarra: JAT  : PARTITURA (guitarra) Arpegios: 88 notas, 9 cambios de acorde, 84 por minuto, en 4 s
+OK  guitarra: 63 de 64 notas en su lugar exacto, sobran 25
+OK  acordes: ['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'G', 'Am']
+OK  sin Tablaturas JAT, ofrece descargarla
+OK  abre la canción en Tablaturas JAT
+OK  se ve la de guitarra
+OK  manda solo lo separado: PJAT  : MANDADA Himno a la alegría: 3 KB | EPJAT  : MANDADA Canción de JAT 8D: 3 KB |  8611 I SEPJAT  : MANDADA Arpegios: 2 KB
+OK  las notas van dentro de la guitarra: Voz, Bajo, Teclado, Guitarra, Otros
+OK  la guitarra sigue sana
+OK  sin elegir nada, explica cómo
+OK  la batería no entra
+OK  escribe los elegidos juntos: 12-26 17:39:24.273  8548  9205 I SEPJAT  : JUNTAS (voz y bajo y teclado) Himno a la alegría
+OK  se abre en Tablaturas JAT y pregunta el nivel
+OK  una sola tablatura
+OK  dice qué instrumentos lleva
+OK  la voz va completa en la hoja junta: 60 de 60
+OK  en Tablaturas se escogen los instrumentos
+OK  otra combinación: 1 s
+OK  no salta encima de otra app
+OK  al volver se abre la tablatura
+OK  escribe las seis: 14 I SEPJAT  : ESCRITAS 6 de 6
+OK  hay hoja de voz, bajo y batería
+OK  marca solo las que faltan
+OK  explica cómo evitar que se cierre de noche
+OK  dice en qué canción va
+OK  termina la primera
+OK  aunque Android la mate, termina las tres
+OK  al terminar se quita el aviso
+OK  dice por qué se cerró
+OK  1200 toques al azar: no se cierra
